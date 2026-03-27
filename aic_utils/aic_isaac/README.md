@@ -64,8 +64,8 @@ git clone git@github.com:isaac-sim/IsaacLab.git
 
 Clone the AIC repository inside `IsaacLab` directory:
 ```bash
-cd ~/IsaacLab
-git clone git@github.com:intrinsic-dev/aic.git
+cd ~/IsaacLab/source
+git clone git@github.com:RobotDLO/DexterousManipulation.git
 ```
 
 ## Assets
@@ -75,7 +75,7 @@ The **NVIDIA team has prepared the assets** needed for the challenge. [Download 
 Extract and place `Intrinsic_assets` directory inside `aic_task`:
 
 ```bash
-~/IsaacLab/aic/aic_utils/aic_isaac/aic_isaaclab/source/aic_task/aic_task/tasks/manager_based/aic_task/
+~/IsaacLab/source/DexterousManipulation/aic_utils/aic_isaac/aic_isaaclab/source/aic_task/aic_task/tasks/manager_based/aic_task/
 ```
 
 **Contents of Intrinsic_assets directory** (from the downloaded pack):
@@ -145,7 +145,7 @@ cd ~/IsaacLab
 
 Install `aic_task` in the Isaac Lab container with edit mode:
 ```
- python -m pip install -e aic/aic_utils/aic_isaac/aic_isaaclab/source/aic_task
+ python -m pip install -e source/DexterousManipulation/aic_utils/aic_isaac/aic_isaaclab/source/aic_task
  ```
 
 
@@ -157,13 +157,13 @@ Install `aic_task` in the Isaac Lab container with edit mode:
 ### Environment and Sensor Reading
 List available environments (`AIC-Task-v0` RL Environment is provided as reference):
 ```bash
-isaaclab -p aic/aic_utils/aic_isaac/aic_isaaclab/scripts/list_envs.py
+isaaclab -p source/DexterousManipulation/aic_utils/aic_isaac/aic_isaaclab/scripts/list_envs.py
 ```
 
 ### Teleoperation and Imitation Learning
 Teleoperate the robot with keyboard:
 ```bash
-isaaclab -p aic/aic_utils/aic_isaac/aic_isaaclab/scripts/teleop.py \
+isaaclab -p source/DexterousManipulation/aic_utils/aic_isaac/aic_isaaclab/scripts/teleop.py \
     --task AIC-Task-v0 --num_envs 1 --teleop_device keyboard --enable_cameras
 ```
 
@@ -180,14 +180,14 @@ isaaclab -p aic/aic_utils/aic_isaac/aic_isaaclab/scripts/teleop.py \
 
 For data collection:
 ```bash
-isaaclab -p aic/aic_utils/aic_isaac/aic_isaaclab/scripts/record_demos.py \
+isaaclab -p source/DexterousManipulation/aic_utils/aic_isaac/aic_isaaclab/scripts/record_demos.py \
     --task AIC-Task-v0 --teleop_device keyboard --enable_cameras \
     --dataset_file ./datasets/dataset.hdf5 --num_demos 10
 ```
 
 To replay collected episodes:
 ```bash
-isaaclab -p aic/aic_utils/aic_isaac/aic_isaaclab/scripts/replay_demos.py \
+isaaclab -p source/DexterousManipulation/aic_utils/aic_isaac/aic_isaaclab/scripts/replay_demos.py \
     --dataset_file ./datasets/dataset.hdf5
 ```
 
@@ -203,7 +203,7 @@ Additional resources:
 ### Reinforcement Learning
 Run the training script from your terminal using the following command:
 ```bash
-isaaclab -p aic/aic_utils/aic_isaac/aic_isaaclab/scripts/rsl_rl/train.py \
+isaaclab -p source/DexterousManipulation/aic_utils/aic_isaac/aic_isaaclab/scripts/rsl_rl/train.py \
     --task AIC-Task-v0 --num_envs 1 --enable_cameras
 ```
 
