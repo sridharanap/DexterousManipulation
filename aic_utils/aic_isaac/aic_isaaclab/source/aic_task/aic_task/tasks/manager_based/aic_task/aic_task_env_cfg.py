@@ -26,7 +26,7 @@ from isaaclab.utils import configclass
 from isaaclab.utils.assets import ISAAC_NUCLEUS_DIR
 from isaaclab.utils.noise import AdditiveUniformNoiseCfg as Unoise
 from isaaclab.sensors import TiledCameraCfg
-from isaaclab.devices import DevicesCfg
+from isaaclab.devices import DevicesCfg, Se3ViveControllerCfg
 from isaaclab.devices.keyboard import Se3KeyboardCfg
 from isaaclab.devices.spacemouse import Se3SpaceMouseCfg
 from isaaclab.devices.gamepad import Se3GamepadCfg
@@ -607,11 +607,11 @@ class AICTaskEnvCfg(ManagerBasedRLEnvCfg):
             body_name="wrist_3_link",
             controller=DifferentialIKControllerCfg(
                 command_type="pose",
-                use_relative_mode=True,
-                ik_method="svd",
-                ik_params={"k_val": 1.0, "min_singular_value": 1e-5},
+                use_relative_mode=False,
+                ik_method="dls",
+                ik_params={"lambda_val": 0.05},
             ),
-            scale=0.05,
+            scale=1.0,
         )
 
         # Command generator: end-effector body and pitch (wrist_3_link, EE along x)
@@ -635,5 +635,21 @@ class AICTaskEnvCfg(ManagerBasedRLEnvCfg):
                     gripper_term=False,
                     sim_device=self.sim.device,
                 ),
+                "vive": Se3ViveControllerCfg(
+                    gripper_term=False,
+                    hand="right",
+                    pos_sensitivity=1.0,
+                    rot_sensitivity=0.5,
+                    clutch_threshold=0.3,
+                    sim_device=self.sim.device,
+                    robot_workspace_center=(0.0, 0.04, 0.6),
+                    robot_workspace_orientation=(0.0, 0.0, 1.0, 0.0),
+                    # TODO: tune workspace size
+                    robot_workspace_size=(1.80, 1.80, 1.80),
+                    axis_map=(0, 1, 2),
+                    axis_sign=(-1.0, -1.0, 1.0),
+                    enable_rotation=True,
+                ),
+                
             },
         )
