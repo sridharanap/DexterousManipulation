@@ -110,24 +110,10 @@ def main() -> None:
             func=mdp.object_reached_goal
         )
 
-    # Select IK profile at runtime based on teleop mode.
-    # XR/Vive: absolute pose IK (dls, scale=1.0)
-    # Non-XR like keyboard, spacemouse: default relative pose IK (svd, scale=0.05)
+    # Let task/env config use own IK profile policy when it provides a hook.
     use_abs_ik_profile = bool(args_cli.xr or "vive" in args_cli.teleop_device.lower())
-    arm_action = getattr(getattr(env_cfg, "actions", None), "arm_action", None)
-    controller = getattr(arm_action, "controller", None)
-    if controller is not None and hasattr(arm_action, "scale"):
-        controller.command_type = "pose"
-        if use_abs_ik_profile:
-            controller.use_relative_mode = False
-            controller.ik_method = "dls"
-            controller.ik_params = {"lambda_val": 0.05}
-            arm_action.scale = 1.0
-        else:
-            controller.use_relative_mode = True
-            controller.ik_method = "svd"
-            controller.ik_params = {"k_val": 1.0, "min_singular_value": 1e-5}
-            arm_action.scale = 0.05
+    if hasattr(env_cfg, "set_teleop_ik_profile") and callable(env_cfg.set_teleop_ik_profile):
+        env_cfg.set_teleop_ik_profile(use_abs_ik_profile)
 
     if args_cli.xr:
         if not args_cli.enable_cameras:

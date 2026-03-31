@@ -658,3 +658,27 @@ class AICTaskEnvCfg(ManagerBasedRLEnvCfg):
                 
             },
         )
+
+    def set_teleop_ik_profile(self, use_absolute_profile: bool) -> None:
+        """Set IK controller profile for teleoperation.
+
+        Args:
+            use_absolute_profile: If True, use absolute pose IK profile (XR/Vive).
+                If False, use relative pose IK profile (keyboard/spacemouse/gamepad).
+        """
+        arm_action = getattr(self.actions, "arm_action", None)
+        controller = getattr(arm_action, "controller", None)
+        if arm_action is None or controller is None:
+            return
+
+        controller.command_type = "pose"
+        if use_absolute_profile:
+            controller.use_relative_mode = False
+            controller.ik_method = "dls"
+            controller.ik_params = {"lambda_val": 0.05}
+            arm_action.scale = 1.0
+        else:
+            controller.use_relative_mode = True
+            controller.ik_method = "svd"
+            controller.ik_params = {"k_val": 1.0, "min_singular_value": 1e-5}
+            arm_action.scale = 0.05
