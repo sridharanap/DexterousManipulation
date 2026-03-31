@@ -26,10 +26,15 @@ from isaaclab.utils import configclass
 from isaaclab.utils.assets import ISAAC_NUCLEUS_DIR
 from isaaclab.utils.noise import AdditiveUniformNoiseCfg as Unoise
 from isaaclab.sensors import TiledCameraCfg
-from isaaclab.devices import DevicesCfg, Se3ViveControllerCfg
+from isaaclab.devices import DevicesCfg
 from isaaclab.devices.keyboard import Se3KeyboardCfg
 from isaaclab.devices.spacemouse import Se3SpaceMouseCfg
 from isaaclab.devices.gamepad import Se3GamepadCfg
+
+try:
+    from isaaclab.devices import Se3ViveControllerCfg
+except ImportError:
+    from aic_task.vive_device import Se3ViveControllerCfg
 
 from . import mdp
 from .mdp.events import randomize_dome_light, randomize_board_and_parts
