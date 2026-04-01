@@ -76,12 +76,12 @@ class AICTaskSceneCfg(InteractiveSceneCfg):
             pos=(-0.18, -0.122, 0),
             rot=(0.0, 0.0, 0.0, 1.0),
             joint_pos={
-                "shoulder_pan_joint": 0.1597,
-                "shoulder_lift_joint": -1.3542,
-                "elbow_joint": -1.6648,
-                "wrist_1_joint": -1.6933,
-                "wrist_2_joint": 1.5710,
-                "wrist_3_joint": 1.4110,
+                "shoulder_pan_joint": math.radians(60.0),
+                "shoulder_lift_joint": math.radians(-90.0),
+                "elbow_joint": math.radians(-90.0),
+                "wrist_1_joint": math.radians(-110.0),
+                "wrist_2_joint": math.radians(90.0),
+                "wrist_3_joint": math.radians(0.0),
             },
         ),
         actuators={
@@ -647,7 +647,7 @@ class AICTaskEnvCfg(ManagerBasedRLEnvCfg):
                     rot_sensitivity=0.5,
                     clutch_threshold=0.3,
                     sim_device=self.sim.device,
-                    robot_workspace_center=(0.0, 0.04, 0.6),
+                    robot_workspace_center=(0.15063044428825378, 0.2211986482143402, 0.419951856136322),
                     robot_workspace_orientation=(0.0, 0.0, 1.0, 0.0),
                     # TODO: tune workspace size
                     robot_workspace_size=(1.80, 1.80, 1.80),

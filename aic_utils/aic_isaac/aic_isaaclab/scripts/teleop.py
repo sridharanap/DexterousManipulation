@@ -62,7 +62,9 @@ simulation_app = app_launcher.app
 import logging
 
 import gymnasium as gym
+import numpy as np
 import torch
+import isaaclab.utils.math as math_utils
 
 from isaaclab.devices import (
     Se3Gamepad,
@@ -88,6 +90,84 @@ if args_cli.enable_pinocchio:
     import isaaclab_tasks.manager_based.manipulation.pick_place  # noqa: F401
 
 logger = logging.getLogger(__name__)
+
+
+def _get_end_effector_pose_in_robot_frame(
+    env, body_name: str = "wrist_3_link"
+) -> tuple[tuple[float, float, float], tuple[float, float, float, float]] | None:
+    """Read end-effector pose in robot-base frame for env-0."""
+    try:
+        robot = env.scene["robot"]
+        body_idx = robot.find_bodies(body_name)[0][0]
+
+        ee_pos_w = robot.data.body_pos_w[0, body_idx].unsqueeze(0)
+        ee_quat_w = robot.data.body_quat_w[0, body_idx].unsqueeze(0)
+        root_pos_w = robot.data.root_pos_w[0].unsqueeze(0)
+        root_quat_w = robot.data.root_quat_w[0].unsqueeze(0)
+
+        ee_pos_b, ee_quat_b = math_utils.subtract_frame_transforms(
+            root_pos_w, root_quat_w, ee_pos_w, ee_quat_w
+        )
+        pos_values = ee_pos_b[0].detach().cpu().tolist()
+        quat_values = ee_quat_b[0].detach().cpu().tolist()
+        return (
+            (float(pos_values[0]), float(pos_values[1]), float(pos_values[2])),
+            (
+                float(quat_values[0]),
+                float(quat_values[1]),
+                float(quat_values[2]),
+                float(quat_values[3]),
+            ),
+        )
+    except Exception as error:
+        logger.warning(f"Failed to read end-effector pose for '{body_name}': {error}")
+        return None
+
+
+def _set_teleop_robot_pose_reference(
+    teleop_interface,
+    center_pos: tuple[float, float, float],
+    center_quat: tuple[float, float, float, float],
+) -> bool:
+    """Set teleop robot workspace center/orientation and clutch references when supported."""
+    updated = False
+
+    cfg_obj = getattr(teleop_interface, "cfg", None)
+    if cfg_obj is not None and hasattr(cfg_obj, "robot_workspace_center"):
+        cfg_obj.robot_workspace_center = center_pos
+        if hasattr(cfg_obj, "robot_workspace_orientation"):
+            cfg_obj.robot_workspace_orientation = center_quat
+        updated = True
+
+    private_cfg_obj = getattr(teleop_interface, "_cfg", None)
+    if private_cfg_obj is not None and hasattr(private_cfg_obj, "robot_workspace_center"):
+        private_cfg_obj.robot_workspace_center = center_pos
+        if hasattr(private_cfg_obj, "robot_workspace_orientation"):
+            private_cfg_obj.robot_workspace_orientation = center_quat
+        updated = True
+
+    if hasattr(teleop_interface, "_robot_workspace_center"):
+        teleop_interface._robot_workspace_center = np.array(center_pos, dtype=float)
+        updated = True
+
+    if hasattr(teleop_interface, "_robot_workspace_orientation"):
+        teleop_interface._robot_workspace_orientation = np.array(center_quat, dtype=float)
+        updated = True
+
+    if updated:
+        if hasattr(teleop_interface, "_clutch_reference_robot_pos"):
+            teleop_interface._clutch_reference_robot_pos = np.array(center_pos, dtype=float)
+        if hasattr(teleop_interface, "_clutch_reference_robot_quat"):
+            teleop_interface._clutch_reference_robot_quat = np.array(center_quat, dtype=float)
+        if hasattr(teleop_interface, "_clutch_reference_pose"):
+            teleop_interface._clutch_reference_pose = None
+        if hasattr(teleop_interface, "_clutch_reference_ctrl_quat"):
+            teleop_interface._clutch_reference_ctrl_quat = None
+        logger.info(
+            "Teleop robot reference initialized from EE pose in robot frame: "
+            f"pos={center_pos}, quat={center_quat}"
+        )
+    return updated
 
 
 def main() -> None:
@@ -227,6 +307,22 @@ def main() -> None:
     env.reset()
     teleop_interface.reset()
 
+    ee_pose_b = _get_end_effector_pose_in_robot_frame(env, body_name="wrist_3_link")
+    if ee_pose_b is not None:
+        ee_pos_b, ee_quat_b = ee_pose_b
+        reference_applied = _set_teleop_robot_pose_reference(
+            teleop_interface, ee_pos_b, ee_quat_b
+        )
+        if reference_applied:
+            print(
+                "Teleop robot reference set from end-effector pose in robot frame: "
+                f"pos={ee_pos_b}, quat={ee_quat_b}"
+            )
+        else:
+            logger.info(
+                "Teleop interface does not expose robot workspace reference fields; startup reference update skipped."
+            )
+
     print("Teleoperation started. Press 'R' to reset the environment.")
 
     step_count = 0
@@ -241,8 +337,7 @@ def main() -> None:
                         and hasattr(teleop_interface, "_clutch_engaged")
                         and not teleop_interface._clutch_engaged
                     ):
-                        hold_action = env.action_manager.action[0].clone()
-                        actions = hold_action.repeat(env.num_envs, 1)
+                        actions = action.repeat(env.num_envs, 1)
                     else:
                         actions = action.repeat(env.num_envs, 1)
                     env.step(actions)
@@ -261,6 +356,16 @@ def main() -> None:
                 if should_reset:
                     env.reset()
                     teleop_interface.reset()
+
+                    ee_pose_b = _get_end_effector_pose_in_robot_frame(
+                        env, body_name="wrist_3_link"
+                    )
+                    if ee_pose_b is not None:
+                        ee_pos_b, ee_quat_b = ee_pose_b
+                        _set_teleop_robot_pose_reference(
+                            teleop_interface, ee_pos_b, ee_quat_b
+                        )
+
                     should_reset = False
                     print("Environment reset complete")
         except Exception as e:
