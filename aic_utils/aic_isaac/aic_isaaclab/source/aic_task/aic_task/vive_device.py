@@ -10,8 +10,10 @@ import carb
 import numpy as np
 import torch
 from pxr import Gf
+from isaacsim.core.prims import SingleXFormPrim
 
 from isaaclab.devices.device_base import DeviceBase, DeviceCfg
+from isaaclab.devices.openxr import XrCfg
 
 # For testing purposes, we need to mock the XRCore class
 xr_core = None
@@ -99,6 +101,11 @@ class Se3ViveController(DeviceBase):
         else:
             # Don't look up controller yet, do it in advance() when AR might be started
             self._controller = None
+
+        # Apply XR anchor config (if provided) so Vive teleop scripts don't need separate anchor setup code.
+        self._xr_cfg = cfg.xr_cfg
+        if self._xr_cfg is not None:
+            self._apply_xr_anchor_settings(self._xr_cfg)
         
         # Internal state for clutch mechanism
         self._clutch_engaged = False
@@ -156,6 +163,32 @@ class Se3ViveController(DeviceBase):
         carb.log_info("    - Grip/Squeeze: Toggle gripper open/close")
         carb.log_info("    - Menu button: Start teleoperation")
         carb.log_info("    - Trackpad click: Reset environment")
+
+    def _apply_xr_anchor_settings(self, xr_cfg: XrCfg) -> None:
+        """Apply XR custom anchor settings for Vive teleoperation."""
+        try:
+            anchor_pos = tuple(getattr(xr_cfg, "anchor_pos", (0.0, 0.0, 0.0)))
+            anchor_rot = tuple(getattr(xr_cfg, "anchor_rot", (1.0, 0.0, 0.0, 0.0)))
+            anchor_path = "/World/XRAnchor"
+
+            _ = SingleXFormPrim(anchor_path, position=anchor_pos, orientation=anchor_rot)
+
+            settings = carb.settings.get_settings()
+            if hasattr(xr_cfg, "near_plane"):
+                near_plane = float(xr_cfg.near_plane)
+                settings.set_float("/persistent/xr/profile/ar/render/nearPlane", near_plane)
+                settings.set_float("/xrstage/profile/ar/render/nearPlane", near_plane)
+
+            settings.set_string("/persistent/xr/profile/ar/anchorMode", "custom anchor")
+            settings.set_string("/xrstage/profile/ar/anchorMode", "custom anchor")
+            settings.set_string("/persistent/xr/profile/ar/customAnchor", anchor_path)
+            settings.set_string("/xrstage/profile/ar/customAnchor", anchor_path)
+
+            carb.log_info(
+                f"[VIVE] XR custom anchor applied: path={anchor_path}, pos={anchor_pos}, rot={anchor_rot}"
+            )
+        except Exception as e:
+            carb.log_warn(f"[VIVE] Failed to apply XR anchor settings: {e}")
 
     def reset(self):
         """Reset the Vive controller internal state.
@@ -803,6 +836,9 @@ class Se3ViveControllerCfg(DeviceCfg):
 
     retargeters: list | None = None
     """Optional list of retargeter instances. Default is None (direct SE3 control)."""
+
+    xr_cfg: XrCfg | None = None
+    """Optional XR anchor configuration for Vive teleoperation scene placement."""
     
     # Robot workspace parameters for absolute pose mapping
     robot_workspace_center: tuple[float, float, float] = (0.5, 0.0, 0.4)

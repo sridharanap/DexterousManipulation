@@ -25,16 +25,13 @@ from isaaclab.scene import InteractiveSceneCfg
 from isaaclab.utils import configclass
 from isaaclab.utils.assets import ISAAC_NUCLEUS_DIR
 from isaaclab.utils.noise import AdditiveUniformNoiseCfg as Unoise
+from isaaclab.devices.openxr import XrCfg
 from isaaclab.sensors import TiledCameraCfg
 from isaaclab.devices import DevicesCfg
 from isaaclab.devices.keyboard import Se3KeyboardCfg
 from isaaclab.devices.spacemouse import Se3SpaceMouseCfg
 from isaaclab.devices.gamepad import Se3GamepadCfg
-
-try:
-    from isaaclab.devices import Se3ViveControllerCfg
-except ImportError:
-    from aic_task.vive_device import Se3ViveControllerCfg
+from aic_task.vive_device import Se3ViveControllerCfg
 
 from . import mdp
 from .mdp.events import randomize_dome_light, randomize_board_and_parts
@@ -79,9 +76,9 @@ class AICTaskSceneCfg(InteractiveSceneCfg):
                 "shoulder_pan_joint": math.radians(60.0),
                 "shoulder_lift_joint": math.radians(-90.0),
                 "elbow_joint": math.radians(-90.0),
-                "wrist_1_joint": math.radians(-110.0),
+                "wrist_1_joint": math.radians(-90.0),
                 "wrist_2_joint": math.radians(90.0),
-                "wrist_3_joint": math.radians(0.0),
+                "wrist_3_joint": math.radians(180.0),
             },
         ),
         actuators={
@@ -139,6 +136,11 @@ class AICTaskSceneCfg(InteractiveSceneCfg):
         spawn=sim_utils.UsdFileCfg(
             usd_path=os.path.join(AIC_SCENE_DIR, "scene", "aic.usd"),
             # usd_path=f"/home/nvidia/Downloads/aic_world.usd",
+            articulation_props=sim_utils.ArticulationRootPropertiesCfg(
+                enabled_self_collisions=True,
+                solver_position_iteration_count=16,
+                solver_velocity_iteration_count=8,
+            ),
         ),
         init_state=AssetBaseCfg.InitialStateCfg(
             pos=(0.0, 0.0, -1.15),
@@ -562,6 +564,10 @@ class AICTaskEnvCfg(ManagerBasedRLEnvCfg):
     rewards: RewardsCfg = RewardsCfg()
     terminations: TerminationsCfg = TerminationsCfg()
     events: EventCfg = EventCfg()
+    xr: XrCfg = XrCfg(
+        anchor_pos=(0.0, 0.0, -0.75),
+        anchor_rot=(1.0, 0.0, 0.0, 0.0),
+    )
 
     def __post_init__(self) -> None:
         super().__post_init__()
@@ -647,6 +653,7 @@ class AICTaskEnvCfg(ManagerBasedRLEnvCfg):
                     rot_sensitivity=0.5,
                     clutch_threshold=0.3,
                     sim_device=self.sim.device,
+                    xr_cfg=self.xr,
                     robot_workspace_center=(0.15063044428825378, 0.2211986482143402, 0.419951856136322),
                     robot_workspace_orientation=(0.0, 0.0, 1.0, 0.0),
                     # TODO: tune workspace size
