@@ -654,7 +654,11 @@ class AICTaskEnvCfg(ManagerBasedRLEnvCfg):
                     clutch_threshold=0.3,
                     sim_device=self.sim.device,
                     xr_cfg=self.xr,
-                    robot_workspace_center=(0.15063044428825378, 0.2211986482143402, 0.419951856136322),
+                    robot_workspace_center=(
+                        0.15063044428825378,
+                        0.2211986482143402,
+                        0.419951856136322,
+                    ),
                     robot_workspace_orientation=(0.0, 0.0, 1.0, 0.0),
                     # TODO: tune workspace size
                     robot_workspace_size=(1.80, 1.80, 1.80),
@@ -662,7 +666,6 @@ class AICTaskEnvCfg(ManagerBasedRLEnvCfg):
                     axis_sign=(-1.0, -1.0, 1.0),
                     enable_rotation=True,
                 ),
-                
             },
         )
 

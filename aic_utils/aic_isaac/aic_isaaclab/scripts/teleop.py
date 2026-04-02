@@ -140,7 +140,9 @@ def _set_teleop_robot_pose_reference(
         updated = True
 
     private_cfg_obj = getattr(teleop_interface, "_cfg", None)
-    if private_cfg_obj is not None and hasattr(private_cfg_obj, "robot_workspace_center"):
+    if private_cfg_obj is not None and hasattr(
+        private_cfg_obj, "robot_workspace_center"
+    ):
         private_cfg_obj.robot_workspace_center = center_pos
         if hasattr(private_cfg_obj, "robot_workspace_orientation"):
             private_cfg_obj.robot_workspace_orientation = center_quat
@@ -151,14 +153,20 @@ def _set_teleop_robot_pose_reference(
         updated = True
 
     if hasattr(teleop_interface, "_robot_workspace_orientation"):
-        teleop_interface._robot_workspace_orientation = np.array(center_quat, dtype=float)
+        teleop_interface._robot_workspace_orientation = np.array(
+            center_quat, dtype=float
+        )
         updated = True
 
     if updated:
         if hasattr(teleop_interface, "_clutch_reference_robot_pos"):
-            teleop_interface._clutch_reference_robot_pos = np.array(center_pos, dtype=float)
+            teleop_interface._clutch_reference_robot_pos = np.array(
+                center_pos, dtype=float
+            )
         if hasattr(teleop_interface, "_clutch_reference_robot_quat"):
-            teleop_interface._clutch_reference_robot_quat = np.array(center_quat, dtype=float)
+            teleop_interface._clutch_reference_robot_quat = np.array(
+                center_quat, dtype=float
+            )
         if hasattr(teleop_interface, "_clutch_reference_pose"):
             teleop_interface._clutch_reference_pose = None
         if hasattr(teleop_interface, "_clutch_reference_ctrl_quat"):
@@ -192,7 +200,9 @@ def main() -> None:
 
     # Let task/env config use own IK profile policy when it provides a hook.
     use_abs_ik_profile = bool(args_cli.xr or "vive" in args_cli.teleop_device.lower())
-    if hasattr(env_cfg, "set_teleop_ik_profile") and callable(env_cfg.set_teleop_ik_profile):
+    if hasattr(env_cfg, "set_teleop_ik_profile") and callable(
+        env_cfg.set_teleop_ik_profile
+    ):
         env_cfg.set_teleop_ik_profile(use_abs_ik_profile)
 
     if args_cli.xr:
