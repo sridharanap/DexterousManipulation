@@ -9,6 +9,9 @@ preview = ["pixi-build"]
 
 [target.linux-64.dependencies]
 evdev = ">=1.9.2,<2"
+ros-kilted-yolo-bringup = { path = "yolo_ros/yolo_bringup" }
+ros-kilted-yolo-msgs = { path = "yolo_ros/yolo_msgs" }
+ros-kilted-yolo-ros = { path = "yolo_ros/yolo_ros" }
 
 [dependencies]
 isort = "==5.13.2"                                                                     # version bundled by the vscode extension
@@ -16,6 +19,7 @@ json5 = ">=0.13.0,<0.14"                                                        
 numpy = "<2.3.0"
 packaging = ">=24.2,<26.0"                                                             # required by lerobot==0.4.3
 pyright = "==1.1.408"
+ros-kilted-ament-index-python = "*"                                                   # yolo_ros launch files
 ros-kilted-aic-control-interfaces = { path = "aic_interfaces/aic_control_interfaces" }
 ros-kilted-aic-example-policies = { path = "aic_example_policies" }
 ros-kilted-aic-model = { path = "aic_model" }
@@ -24,17 +28,25 @@ ros-kilted-aic-task-interfaces = { path = "aic_interfaces/aic_task_interfaces" }
 ros-kilted-aic-teleoperation = { path = "aic_utils/aic_teleoperation" }
 ros-kilted-aic-training-interfaces = { path = "aic_utils/aic_training_interfaces" }
 ros-kilted-control-msgs = "*"                                                          # lerobot_robot_ros
+ros-kilted-cv-bridge = "*"                                                             # yolo_ros image conversion
 ros-kilted-geometry-msgs = "*"                                                         # lerobot_robot_ros
 ros-kilted-lerobot-robot-aic = { path = "aic_utils/lerobot_robot_aic" }
+ros-kilted-launch = "*"                                                                # yolo_bringup launch files
+ros-kilted-launch-ros = "*"                                                            # yolo_bringup launch files
+ros-kilted-message-filters = "*"                                                       # yolo_ros synchronized topics
 ros-kilted-moveit-msgs = "*"                                                           # lerobot_robot_ros
 ros-kilted-rclpy = "*"
+ros-kilted-rosidl-default-generators = "*"                                             # yolo_msgs interfaces
+ros-kilted-rosidl-default-runtime = "*"                                                # yolo_msgs interfaces
 ros-kilted-rmw-zenoh-cpp = "*"
 ros-kilted-ros-core = "*"
 ros-kilted-sensor-msgs = "*"                                                           # lerobot_robot_ros
 ros-kilted-std-msgs = "*"                                                              # lerobot_robot_ros
 ros-kilted-std-srvs = "*"
 ros-kilted-tf2-ros-py = "*"
+ros-kilted-visualization-msgs = "*"                                                    # yolo_ros debug markers
 setuptools = ">=71.0.0,<81.0.0"                                                        # required by lerobot==0.4.3
+ros-kilted-rqt-graph = ">=1.7.1,<2"
 
 [pypi-dependencies]
 huggingface-hub = { version = "~=1.7" }
@@ -44,6 +56,7 @@ lerobot_teleoperator_devices = { git = "https://github.com/koonpeng/lerobot-ros"
 mujoco = "==3.5.0"
 pynput = ">=1.7.6,<2"
 pyspacemouse = ">=2.0.0, <3"
+ultralytics = "==8.4.6"
 
 [activation]
 scripts = ["pixi_env_setup.sh"]
