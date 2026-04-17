@@ -1,0 +1,72 @@
+# LeRobot ACT training config for AIC cable insertion dataset.
+# Compatible with lerobot==0.4.3 (this version uses `steps` instead of `num_epochs`).
+
+dataset:
+  # Placeholder HF dataset id for the converted AIC dataset.
+  repo_id: Ashwin-s-n/CC_sc_port_trial_0
+  # Local cache/root for dataset files. Keep this aligned with conversion output.
+  # Use an absolute path because this LeRobot config does not expand `~`.
+  root: /home/ashwin/datasets/CC_sc_port_trial_00
+
+# Training loop settings (lerobot TrainPipelineConfig).
+# This replaces "num_epochs" with a fixed number of optimizer updates.
+steps: 20000
+# Start with a moderate batch size; ACT with 3 camera streams is memory heavy.
+batch_size: 8
+# Frequent logging helps monitor overfitting/instability early.
+log_freq: 100
+# Save checkpoints often enough to recover/compare runs.
+save_freq: 5000
+# Deterministic-ish baseline for reproducible tuning.
+seed: 1000
+# Output folder for checkpoints and logs.
+output_dir: outputs/train/act_CC_sc_port_trial_0
+job_name: CC_sc_port_trial_0
+
+policy:
+  # Required policy family.
+  type: act
+
+  # ACT in this lerobot version only supports n_obs_steps=1.
+  n_obs_steps: 1
+
+  # 30 Hz task, ~1 second chunk/action horizon.
+  # Insertion lasts ~3-5 seconds, so this covers short-horizon control while
+  # allowing re-planning several times per episode.
+  chunk_size: 30
+  n_action_steps: 30
+
+  # Explicit feature mapping so training uses the exact keys produced by
+  # convert_bags_to_lerobot.py.
+  input_features:
+    observation.state:
+      type: STATE
+      # 6 joint positions + 6 joint velocities + 6 wrench values.
+      shape: [18]
+    observation.images.left_camera:
+      type: VISUAL
+      # Converted dataset image size (C,H,W): 3x224x224.
+      shape: [3, 224, 224]
+    observation.images.center_camera:
+      type: VISUAL
+      shape: [3, 224, 224]
+    observation.images.right_camera:
+      type: VISUAL
+      shape: [3, 224, 224]
+
+  output_features:
+    action:
+      type: ACTION
+      # 6-DoF UR arm joint target vector from converter action output.
+      shape: [6]
+
+  # Reasonable LR starting point for ACT fine-tuning on medium-size datasets.
+  optimizer_lr: 3e-5
+  # Keep ACT default regularization strength.
+  optimizer_weight_decay: 1e-4
+
+  # Disable hub push for first local training runs.
+  push_to_hub: false
+
+  # Mixed precision is usually faster on modern GPUs.
+  use_amp: true
