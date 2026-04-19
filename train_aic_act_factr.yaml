@@ -1,0 +1,58 @@
+# LeRobot ACT+FACTR training config for AIC cable insertion dataset.
+# Based on train_aic_act.yaml with FACTR enabled.
+
+dataset:
+  repo_id: Ashwin-s-n/CC_sc_port_trial_0
+  root: /home/ashwin/datasets/CC_sc_port_trial_00
+
+steps: 20000
+batch_size: 8
+log_freq: 100
+save_freq: 5000
+seed: 1000
+output_dir: outputs/train/act_CC_sc_port_trial_01_factr
+job_name: CC_sc_port_trial_01_factr
+
+policy:
+  type: act_factr
+
+  # ACT settings
+  n_obs_steps: 1
+  chunk_size: 30
+  n_action_steps: 30
+
+  input_features:
+    observation.state:
+      type: STATE
+      shape: [18]
+    observation.images.left_camera:
+      type: VISUAL
+      shape: [3, 224, 224]
+    observation.images.center_camera:
+      type: VISUAL
+      shape: [3, 224, 224]
+    observation.images.right_camera:
+      type: VISUAL
+      shape: [3, 224, 224]
+
+  output_features:
+    action:
+      type: ACTION
+      shape: [6]
+
+  optimizer_lr: 3e-5
+  optimizer_weight_decay: 1e-4
+  push_to_hub: false
+  use_amp: true
+
+  # FACTR-specific options
+  use_force: true
+  force_dim: 7
+  factr_enabled: true
+  factr_operator: gaussian_blur
+  factr_scheduler: cosine
+  factr_total_steps: 20000
+  factr_image_keys:
+    - observation.images.left_camera
+    - observation.images.center_camera
+    - observation.images.right_camera

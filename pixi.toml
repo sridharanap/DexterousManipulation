@@ -45,5 +45,7 @@ mujoco = "==3.5.0"
 pynput = ">=1.7.6,<2"
 pyspacemouse = ">=2.0.0, <3"
 
+lerobot_policy_act_factr = { path = "lerobot_plugins/lerobot_policy_act_factr", editable = true }
+
 [activation]
 scripts = ["pixi_env_setup.sh"]

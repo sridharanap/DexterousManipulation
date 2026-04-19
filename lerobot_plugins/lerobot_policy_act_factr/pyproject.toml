@@ -1,0 +1,18 @@
+[project]
+name = "lerobot_policy_act_factr"
+version = "0.1.0"
+description = "FACTR: Force-Attending Curriculum Training on top of ACT for lerobot"
+requires-python = ">=3.10"
+dependencies = [
+    "lerobot>=0.5.1",
+    "torch>=2.0",
+    "torchvision>=0.15",
+    "einops",
+]
+
+[build-system]
+requires = ["setuptools>=61", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
