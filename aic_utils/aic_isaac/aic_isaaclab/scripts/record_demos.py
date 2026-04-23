@@ -34,7 +34,10 @@ parser.add_argument(
     "--teleop_device",
     type=str,
     default="keyboard",
-    help="Teleop device. Built-ins: keyboard, spacemouse, gamepad.",
+    help=(
+        "Teleop device. Set here (legacy) or via the environment config. If using the environment config, pass "
+        "the device key/name defined under 'teleop_devices'. Built-ins: keyboard, spacemouse, gamepad, vive."
+    ),
 )
 parser.add_argument(
     "--dataset_file",
@@ -67,6 +70,12 @@ parser.add_argument(
 AppLauncher.add_app_launcher_args(parser)
 args_cli = parser.parse_args()
 
+if (
+    "handtracking" in args_cli.teleop_device.lower()
+    or "vive" in args_cli.teleop_device.lower()
+):
+    args_cli.xr = True
+
 app_launcher = AppLauncher(args_cli)
 simulation_app = app_launcher.app
 
@@ -79,6 +88,7 @@ from collections.abc import Callable
 
 import gymnasium as gym
 import torch
+import omni.ui as ui
 
 from isaaclab.devices import (
     Se3Gamepad,
@@ -88,10 +98,17 @@ from isaaclab.devices import (
     Se3SpaceMouse,
     Se3SpaceMouseCfg,
 )
+from isaaclab.devices.openxr import remove_camera_configs
 from isaaclab.devices.teleop_device_factory import create_teleop_device
 from isaaclab.envs import DirectRLEnvCfg, ManagerBasedRLEnvCfg
 from isaaclab.envs.mdp.recorders.recorders_cfg import ActionStateRecorderManagerCfg
+from isaaclab.envs.ui import EmptyWindow
 from isaaclab.managers import DatasetExportMode
+
+try:
+    from isaaclab.devices import Se3ViveController, Se3ViveControllerCfg
+except ImportError:
+    from aic_task.vive_device import Se3ViveController, Se3ViveControllerCfg
 
 import isaaclab_tasks  # noqa: F401
 from isaaclab_tasks.utils.parse_cfg import parse_env_cfg
@@ -99,6 +116,35 @@ from isaaclab_tasks.utils.parse_cfg import parse_env_cfg
 import aic_task.tasks  # noqa: F401
 
 logger = logging.getLogger(__name__)
+
+
+def _match_action_dim(action: torch.Tensor, env: gym.Env) -> torch.Tensor:
+    """Align teleop command vector size to the environment action dimension."""
+    expected_dim = int(env.action_manager.total_action_dim)
+    received_dim = int(action.shape[0])
+
+    if received_dim == expected_dim:
+        return action
+
+    if received_dim > expected_dim:
+        logger.warning(
+            "Teleop action dim mismatch (received=%s, expected=%s). Truncating %s dims.",
+            received_dim,
+            expected_dim,
+            received_dim - expected_dim,
+        )
+        return action[:expected_dim]
+
+    logger.warning(
+        "Teleop action dim mismatch (received=%s, expected=%s). Padding %s dims with zeros.",
+        received_dim,
+        expected_dim,
+        expected_dim - received_dim,
+    )
+    padding = torch.zeros(
+        expected_dim - received_dim, dtype=action.dtype, device=action.device
+    )
+    return torch.cat((action, padding), dim=0)
 
 
 class RateLimiter:
@@ -122,26 +168,31 @@ class RateLimiter:
                 self.last_time += self.sleep_duration
 
 
-def main() -> None:
-    """Collect demonstrations from the environment using teleop interfaces."""
-
-    rate_limiter = RateLimiter(args_cli.step_hz)
-
-    # Output directories
+def setup_output_directories() -> tuple[str, str]:
     output_dir = os.path.dirname(args_cli.dataset_file)
     output_file_name = os.path.splitext(os.path.basename(args_cli.dataset_file))[0]
+
     if output_dir and not os.path.exists(output_dir):
         os.makedirs(output_dir)
         print(f"Created output directory: {output_dir}")
 
-    # Parse environment config
-    env_cfg = parse_env_cfg(
-        args_cli.task,
-        device=args_cli.device,
-        num_envs=1,
-        use_fabric=not args_cli.disable_fabric,
-    )
-    env_cfg.env_name = args_cli.task.split(":")[-1]
+    return output_dir, output_file_name
+
+
+def create_environment_config(
+    output_dir: str, output_file_name: str
+) -> tuple[ManagerBasedRLEnvCfg | DirectRLEnvCfg, object | None]:
+    try:
+        env_cfg = parse_env_cfg(
+            args_cli.task,
+            device=args_cli.device,
+            num_envs=1,
+            use_fabric=not args_cli.disable_fabric,
+        )
+        env_cfg.env_name = args_cli.task.split(":")[-1]
+    except Exception as e:
+        logger.error(f"Failed to parse environment configuration: {e}")
+        raise
 
     # Extract success termination (used to mark demos, not to end episodes)
     success_term = None
@@ -153,7 +204,17 @@ def main() -> None:
             "No success termination term found. Cannot mark demos as successful."
         )
 
-    # Run indefinitely until goal or manual reset
+    # Let task/env config own IK profile policy when available.
+    # XR/Vive: absolute pose IK profile. Non-XR: relative pose IK profile.
+    use_abs_ik_profile = bool(args_cli.xr or "vive" in args_cli.teleop_device.lower())
+    if hasattr(env_cfg, "set_teleop_ik_profile") and callable(env_cfg.set_teleop_ik_profile):
+        env_cfg.set_teleop_ik_profile(use_abs_ik_profile)
+
+    if args_cli.xr:
+        if not args_cli.enable_cameras:
+            env_cfg = remove_camera_configs(env_cfg)
+        env_cfg.sim.render.antialiasing_mode = "DLSS"
+
     env_cfg.terminations.time_out = None
     env_cfg.observations.policy.concatenate_terms = False
 
@@ -163,14 +224,132 @@ def main() -> None:
     env_cfg.recorders.dataset_filename = output_file_name
     env_cfg.recorders.dataset_export_mode = DatasetExportMode.EXPORT_SUCCEEDED_ONLY
 
-    # Create environment
-    env = gym.make(args_cli.task, cfg=env_cfg).unwrapped
+    return env_cfg, success_term
 
-    # State for the recording loop
+
+def create_environment(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg) -> gym.Env:
+    try:
+        return gym.make(args_cli.task, cfg=env_cfg).unwrapped
+    except Exception as e:
+        logger.error(f"Failed to create environment: {e}")
+        raise
+
+
+def setup_teleop_device(
+    env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg,
+    callbacks: dict[str, Callable],
+) -> object:
+    teleop_interface = None
+    try:
+        if (
+            hasattr(env_cfg, "teleop_devices")
+            and args_cli.teleop_device in env_cfg.teleop_devices.devices
+        ):
+            teleop_interface = create_teleop_device(
+                args_cli.teleop_device, env_cfg.teleop_devices.devices, callbacks
+            )
+        else:
+            logger.warning(
+                f"No teleop device '{args_cli.teleop_device}' in env config. Creating default."
+            )
+            if args_cli.teleop_device.lower() == "keyboard":
+                teleop_interface = Se3Keyboard(
+                    Se3KeyboardCfg(pos_sensitivity=0.2, rot_sensitivity=0.5)
+                )
+            elif args_cli.teleop_device.lower() == "spacemouse":
+                teleop_interface = Se3SpaceMouse(
+                    Se3SpaceMouseCfg(pos_sensitivity=0.2, rot_sensitivity=0.5)
+                )
+            elif args_cli.teleop_device.lower() == "gamepad":
+                teleop_interface = Se3Gamepad(
+                    Se3GamepadCfg(pos_sensitivity=0.1, rot_sensitivity=0.1)
+                )
+            elif args_cli.teleop_device.lower() == "vive":
+                teleop_interface = Se3ViveController(
+                    Se3ViveControllerCfg(
+                        hand="right",
+                        pos_sensitivity=0.2,
+                        rot_sensitivity=0.5,
+                        clutch_threshold=0.5,
+                        sim_device=args_cli.device,
+                    )
+                )
+            else:
+                logger.error(f"Unsupported teleop device: {args_cli.teleop_device}")
+                logger.error(
+                    "Supported devices: keyboard, spacemouse, gamepad, handtracking, vive"
+                )
+                return None
+
+            for key, cb in callbacks.items():
+                try:
+                    teleop_interface.add_callback(key, cb)
+                except (ValueError, TypeError):
+                    pass
+    except Exception as e:
+        logger.error(f"Failed to create teleop device: {e}")
+        return None
+
+    if teleop_interface is None:
+        logger.error("Failed to create teleop interface")
+        return None
+
+    return teleop_interface
+
+
+def setup_ui(label_text: str, env: gym.Env) -> ui.Label | None:
+    if args_cli.xr:
+        return None
+
+    window = EmptyWindow(env, "Instruction")
+    with window.ui_window_elements["main_vstack"]:
+        demo_label = ui.Label(label_text)
+    return demo_label
+
+
+def process_success_condition(
+    env: gym.Env, success_term: object | None, success_step_count: int
+) -> tuple[int, bool]:
+    if success_term is None:
+        return success_step_count, False
+
+    if bool(success_term.func(env, **success_term.params)[0]):
+        success_step_count += 1
+        if success_step_count >= args_cli.num_success_steps:
+            env.recorder_manager.record_pre_reset([0], force_export_or_skip=False)
+            env.recorder_manager.set_success_to_episodes(
+                [0], torch.tensor([[True]], dtype=torch.bool, device=env.device)
+            )
+            env.recorder_manager.export_episodes([0])
+            print("Success condition met! Episode recorded.")
+            return success_step_count, True
+    else:
+        success_step_count = 0
+
+    return success_step_count, False
+
+
+def handle_reset(env: gym.Env, success_step_count: int, demo_label: ui.Label | None, label_text: str) -> int:
+    print("Resetting environment...")
+    env.sim.reset()
+    env.recorder_manager.reset()
+    env.reset()
+    success_step_count = 0
+    if demo_label is not None:
+        demo_label.text = label_text
+    return success_step_count
+
+
+def run_simulation_loop(
+    env: gym.Env,
+    env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg,
+    success_term: object | None,
+    rate_limiter: RateLimiter | None,
+) -> int:
     current_recorded_demo_count = 0
     success_step_count = 0
     should_reset = False
-    running = True
+    running = not args_cli.xr
 
     def reset_recording():
         nonlocal should_reset
@@ -194,57 +373,9 @@ def main() -> None:
         "RESET": reset_recording,
     }
 
-    # Set up teleop device
-    teleop_interface = None
-    if (
-        hasattr(env_cfg, "teleop_devices")
-        and args_cli.teleop_device in env_cfg.teleop_devices.devices
-    ):
-        teleop_interface = create_teleop_device(
-            args_cli.teleop_device, env_cfg.teleop_devices.devices, callbacks
-        )
-    else:
-        logger.warning(
-            f"No teleop device '{args_cli.teleop_device}' in env config. Creating default."
-        )
-        sensitivity = 1.0
-        if args_cli.teleop_device.lower() == "keyboard":
-            teleop_interface = Se3Keyboard(
-                Se3KeyboardCfg(
-                    pos_sensitivity=0.05 * sensitivity,
-                    rot_sensitivity=0.05 * sensitivity,
-                )
-            )
-        elif args_cli.teleop_device.lower() == "spacemouse":
-            teleop_interface = Se3SpaceMouse(
-                Se3SpaceMouseCfg(
-                    pos_sensitivity=0.05 * sensitivity,
-                    rot_sensitivity=0.05 * sensitivity,
-                )
-            )
-        elif args_cli.teleop_device.lower() == "gamepad":
-            teleop_interface = Se3Gamepad(
-                Se3GamepadCfg(
-                    pos_sensitivity=0.1 * sensitivity, rot_sensitivity=0.1 * sensitivity
-                )
-            )
-        else:
-            logger.error(f"Unsupported teleop device: {args_cli.teleop_device}")
-            env.close()
-            simulation_app.close()
-            return
-
-        for key, cb in callbacks.items():
-            try:
-                teleop_interface.add_callback(key, cb)
-            except (ValueError, TypeError):
-                pass
-
+    teleop_interface = setup_teleop_device(env_cfg, callbacks)
     if teleop_interface is None:
-        logger.error("Failed to create teleop interface")
-        env.close()
-        simulation_app.close()
-        return
+        return 0
 
     teleop_interface.add_callback("R", reset_recording)
 
@@ -255,11 +386,15 @@ def main() -> None:
 
     print(f"Using teleop device: {teleop_interface}")
     print("Recording demonstrations. Press 'R' to reset/discard current episode.")
-    print(f"Recorded 0 successful demonstrations so far.")
+    print("Recorded 0 successful demonstrations so far.")
+
+    label_text = f"Recorded {current_recorded_demo_count} successful demonstrations."
+    demo_label = setup_ui(label_text, env)
 
     with contextlib.suppress(KeyboardInterrupt) and torch.inference_mode():
         while simulation_app.is_running():
             action = teleop_interface.advance()
+            action = _match_action_dim(action, env)
             actions = action.repeat(env.num_envs, 1)
 
             if running:
@@ -267,25 +402,12 @@ def main() -> None:
             else:
                 env.sim.render()
 
-            # Check success condition
-            if success_term is not None:
-                if bool(success_term.func(env, **success_term.params)[0]):
-                    success_step_count += 1
-                    if success_step_count >= args_cli.num_success_steps:
-                        env.recorder_manager.record_pre_reset(
-                            [0], force_export_or_skip=False
-                        )
-                        env.recorder_manager.set_success_to_episodes(
-                            [0],
-                            torch.tensor([[True]], dtype=torch.bool, device=env.device),
-                        )
-                        env.recorder_manager.export_episodes([0])
-                        print("Success condition met! Episode recorded.")
-                        should_reset = True
-                else:
-                    success_step_count = 0
+            success_step_count, success_reset_needed = process_success_condition(
+                env, success_term, success_step_count
+            )
+            if success_reset_needed:
+                should_reset = True
 
-            # Update demo count
             if (
                 env.recorder_manager.exported_successful_episode_count
                 > current_recorded_demo_count
@@ -293,9 +415,12 @@ def main() -> None:
                 current_recorded_demo_count = (
                     env.recorder_manager.exported_successful_episode_count
                 )
-                print(
+                label_text = (
                     f"Recorded {current_recorded_demo_count} successful demonstrations."
                 )
+                print(label_text)
+                if demo_label is not None:
+                    demo_label.text = label_text
 
             # Check if target reached
             if (
@@ -307,22 +432,45 @@ def main() -> None:
                 )
                 target_time = time.time() + 0.8
                 while time.time() < target_time:
-                    rate_limiter.sleep(env)
+                    if rate_limiter:
+                        rate_limiter.sleep(env)
+                    else:
+                        env.sim.render()
                 break
 
-            # Handle reset
             if should_reset:
-                print("Resetting environment...")
-                env.sim.reset()
-                env.recorder_manager.reset()
-                env.reset()
-                success_step_count = 0
+                success_step_count = handle_reset(
+                    env, success_step_count, demo_label, label_text
+                )
                 should_reset = False
 
             if env.sim.is_stopped():
                 break
 
-            rate_limiter.sleep(env)
+            if rate_limiter:
+                rate_limiter.sleep(env)
+
+    return current_recorded_demo_count
+
+
+def main() -> None:
+    """Collect demonstrations from the environment using teleop interfaces."""
+
+    if args_cli.xr:
+        rate_limiter = None
+        from isaaclab.ui.xr_widgets import TeleopVisualizationManager, XRVisualization
+
+        XRVisualization.assign_manager(TeleopVisualizationManager)
+    else:
+        rate_limiter = RateLimiter(args_cli.step_hz)
+
+    output_dir, output_file_name = setup_output_directories()
+    env_cfg, success_term = create_environment_config(output_dir, output_file_name)
+    env = create_environment(env_cfg)
+
+    current_recorded_demo_count = run_simulation_loop(
+        env, env_cfg, success_term, rate_limiter
+    )
 
     env.close()
     print(
