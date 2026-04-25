@@ -290,3 +290,128 @@ def insertion_contact_force_tanh(
     contact_forces = contact_sensor.data.net_forces_w
     contact_mag = torch.norm(contact_forces.reshape(env.num_envs, -1, 3), dim=-1).max(dim=1).values
     return 1.0 - torch.tanh(torch.abs(contact_mag - target_force) / max(std, 1.0e-6))
+
+
+# ---------------------------------------------------------------------------
+# Tip-to-port rewards (for cheat-insertion base policy)
+#
+# These measure the actual robot tip body position against the port frame
+# from the USD stage. Unlike insertion_depth_progress, they work even when
+# the plug/socket scene objects are kinematic (static).
+# ---------------------------------------------------------------------------
+
+
+def _get_port_poses(
+    env: ManagerBasedRLEnv,
+    port_prim_template: str,
+    nic_card_name: str = "nic_card"
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Dynamically compute port world poses by combining nic_card physics root with USD local offset."""
+    nic_card = env.scene[nic_card_name]
+    
+    if not hasattr(env, "_port_local_pos"):
+        import isaaclab.sim as sim_utils
+        from isaaclab.utils.math import subtract_frame_transforms
+        stage = sim_utils.get_current_stage()
+        local_pos_list, local_quat_list = [], []
+        
+        for i in range(env.num_envs):
+            nic_prim = stage.GetPrimAtPath(f"/World/envs/env_{i}/{nic_card_name}")
+            nic_usd_pos, nic_usd_quat = sim_utils.resolve_prim_pose(nic_prim)
+            nic_usd_pos_t = torch.tensor(nic_usd_pos, dtype=torch.float32, device=env.device).unsqueeze(0)
+            nic_usd_quat_t = torch.tensor(nic_usd_quat, dtype=torch.float32, device=env.device).unsqueeze(0)
+            
+            port_prim = stage.GetPrimAtPath(port_prim_template.format(env_i=i))
+            port_usd_pos, port_usd_quat = sim_utils.resolve_prim_pose(port_prim)
+            port_usd_pos_t = torch.tensor(port_usd_pos, dtype=torch.float32, device=env.device).unsqueeze(0)
+            port_usd_quat_t = torch.tensor(port_usd_quat, dtype=torch.float32, device=env.device).unsqueeze(0)
+            
+            loc_p, loc_q = subtract_frame_transforms(nic_usd_pos_t, nic_usd_quat_t, port_usd_pos_t, port_usd_quat_t)
+            local_pos_list.append(loc_p[0])
+            local_quat_list.append(loc_q[0])
+            
+        env._port_local_pos = torch.stack(local_pos_list)
+        env._port_local_quat = torch.stack(local_quat_list)
+        
+    return combine_frame_transforms(
+        nic_card.data.root_pos_w, nic_card.data.root_quat_w,
+        env._port_local_pos, env._port_local_quat
+    )
+
+
+def tip_to_port_distance(
+    env: ManagerBasedRLEnv,
+    asset_cfg: SceneEntityCfg,
+    port_prim_template: str = "/World/envs/env_{env_i}/nic_card/sfp_port_0_link",
+) -> torch.Tensor:
+    """L2 distance between the robot tip body and the dynamically computed port frame."""
+    asset: Articulation = env.scene[asset_cfg.name]
+    body_id = asset_cfg.body_ids[0]
+    tip_pos_w = asset.data.body_pos_w[:, body_id]  # (N, 3)
+
+    port_pos_w, _ = _get_port_poses(env, port_prim_template)
+    return torch.norm(tip_pos_w - port_pos_w, dim=-1)
+
+
+def tip_to_port_distance_tanh(
+    env: ManagerBasedRLEnv,
+    std: float,
+    asset_cfg: SceneEntityCfg,
+    port_prim_template: str = "/World/envs/env_{env_i}/nic_card/sfp_port_0_link",
+) -> torch.Tensor:
+    """Dense reward: 1 − tanh(distance / std).  1.0 when tip is exactly at port."""
+    dist = tip_to_port_distance(env, asset_cfg, port_prim_template)
+    return 1.0 - torch.tanh(dist / std)
+
+
+def tip_to_port_distance_exp(
+    env: ManagerBasedRLEnv,
+    sigma: float,
+    asset_cfg: SceneEntityCfg,
+    port_prim_template: str = "/World/envs/env_{env_i}/nic_card/sfp_port_0_link",
+) -> torch.Tensor:
+    """Gaussian (exponential) kernel reward.  Sharp peak near the port."""
+    dist = tip_to_port_distance(env, asset_cfg, port_prim_template)
+    return torch.exp(-(dist ** 2) / (sigma ** 2))
+
+
+def tip_to_port_z_progress(
+    env: ManagerBasedRLEnv,
+    asset_cfg: SceneEntityCfg,
+    approach_height: float = 0.10,
+    port_prim_template: str = "/World/envs/env_{env_i}/nic_card/sfp_port_0_link",
+) -> torch.Tensor:
+    """Normalised vertical progress: 0 at approach height, 1 at port Z level."""
+    asset: Articulation = env.scene[asset_cfg.name]
+    body_id = asset_cfg.body_ids[0]
+    tip_pos_w = asset.data.body_pos_w[:, body_id]
+
+    port_pos_w, _ = _get_port_poses(env, port_prim_template)
+    
+    # Progress: 0 when tip is at port_z + approach_height, 1 when at port_z
+    z_above = tip_pos_w[:, 2] - port_pos_w[:, 2]  # positive = above port
+    progress = 1.0 - torch.clamp(z_above / max(approach_height, 1e-6), 0.0, 1.0)
+    return progress
+
+
+def tip_to_port_success_condition(
+    env: ManagerBasedRLEnv,
+    asset_cfg: SceneEntityCfg,
+    position_tolerance: float = 0.005,
+    port_prim_template: str = "/World/envs/env_{env_i}/nic_card/sfp_port_0_link",
+) -> torch.Tensor:
+    """Termination condition: True when tip body is within *position_tolerance* of the port.
+
+    Args:
+        asset_cfg: SceneEntityCfg for the robot, with ``body_names`` set to the
+            tip link (e.g. ``"sfp_tip_link"``).
+        position_tolerance: L2 distance threshold (m).
+        port_prim_template: USD prim path template with ``{env_i}`` placeholder.
+
+    Returns:
+        Boolean tensor (num_envs,).  True = insertion success.
+    """
+    dist = tip_to_port_distance(env, asset_cfg, port_prim_template)
+    return dist < position_tolerance
+
+

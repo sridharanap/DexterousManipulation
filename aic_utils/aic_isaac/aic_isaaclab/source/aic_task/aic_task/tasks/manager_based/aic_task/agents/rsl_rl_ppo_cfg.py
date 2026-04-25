@@ -73,3 +73,20 @@ class ResiPPPORunnerCfg(RslRlOnPolicyRunnerCfg):
         desired_kl=0.008,
         max_grad_norm=1.0,
     )
+
+
+@configclass
+class CheatResiPPPORunnerCfg(ResiPPPORunnerCfg):
+    """RSL-RL runner config for ResiP training with the cheat-insertion base policy.
+
+    Inherits all hyperparameters from ``ResiPPPORunnerCfg`` but uses a distinct
+    ``experiment_name`` so that training logs and checkpoints are kept separate
+    from the LeRobot-based ResiP runs.
+
+    Usage::
+
+        python scripts/rsl_rl/train.py --task AIC-Task-Cheat-v0 --num_envs 16
+    """
+
+    experiment_name = "aic_task_cheat_resip"
+

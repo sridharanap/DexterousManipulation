@@ -586,23 +586,30 @@ class AICTaskEnvCfg(ManagerBasedRLEnvCfg):
         self.viewer.eye = (8.0, 0.0, 5.0)
 
         # Override reward/command body to UR end-effector
+        # (guarded: subclasses may use a different reward config without these terms)
         ee_body = ["wrist_3_link"]
-        self.rewards.end_effector_position_tracking.params["asset_cfg"].body_names = (
-            ee_body
-        )
-        self.rewards.end_effector_position_tracking_fine_grained.params[
-            "asset_cfg"
-        ].body_names = ee_body
-        self.rewards.end_effector_position_tracking_exp.params[
-            "asset_cfg"
-        ].body_names = ee_body
-        self.rewards.end_effector_orientation_tracking.params[
-            "asset_cfg"
-        ].body_names = ee_body
-        self.rewards.end_effector_orientation_tracking_fine_grained.params[
-            "asset_cfg"
-        ].body_names = ee_body
-        self.rewards.reaching_bonus.params["asset_cfg"].body_names = ee_body
+        if hasattr(self.rewards, "end_effector_position_tracking"):
+            self.rewards.end_effector_position_tracking.params["asset_cfg"].body_names = (
+                ee_body
+            )
+        if hasattr(self.rewards, "end_effector_position_tracking_fine_grained"):
+            self.rewards.end_effector_position_tracking_fine_grained.params[
+                "asset_cfg"
+            ].body_names = ee_body
+        if hasattr(self.rewards, "end_effector_position_tracking_exp"):
+            self.rewards.end_effector_position_tracking_exp.params[
+                "asset_cfg"
+            ].body_names = ee_body
+        if hasattr(self.rewards, "end_effector_orientation_tracking"):
+            self.rewards.end_effector_orientation_tracking.params[
+                "asset_cfg"
+            ].body_names = ee_body
+        if hasattr(self.rewards, "end_effector_orientation_tracking_fine_grained"):
+            self.rewards.end_effector_orientation_tracking_fine_grained.params[
+                "asset_cfg"
+            ].body_names = ee_body
+        if hasattr(self.rewards, "reaching_bonus"):
+            self.rewards.reaching_bonus.params["asset_cfg"].body_names = ee_body
 
         # # Arm action: joint position control
         # self.actions.arm_action = JointPositionActionCfg(
@@ -868,3 +875,219 @@ class AICTaskResiPEnvCfg(AICTaskEnvCfg):
         )
 
         self.teleop_devices = DevicesCfg(devices={})
+
+
+
+@configclass
+class CheatResiPRewardsCfg:
+    """Reward terms for the cheat-insertion ResiP pipeline.
+
+    Unlike ``ResiPRewardsCfg`` (which measures kinematic scene objects that
+    never move), these rewards use the **robot's tip body** position relative
+    to the port frame read from the USD stage.
+
+    Disabled rewards:
+    - Command-tracking (ee_pose command is random and irrelevant)
+    - insertion_depth_progress (measures two static kinematic objects)
+    - insertion_success_bonus (same kinematic issue)
+    - insertion_contact_force (contact sensor is None)
+
+    Active rewards:
+    - tip_to_port_distance_tanh: dense signal driving tip toward port
+    - tip_to_port_distance_exp: sharp bonus at very close range
+    - tip_to_port_z_progress: rewards vertical descent
+    - Smoothness penalties (action_rate, joint_vel, joint_acc, joint_torques)
+    - joint_pos_limits safety penalty
+    - residual_magnitude_penalty: keeps PPO corrections small
+    """
+
+    # -- Tip-to-port tracking (dense) --
+    tip_port_tracking = RewTerm(
+        func=mdp.tip_to_port_distance,
+        weight=-0.5,
+        params={
+            "asset_cfg": SceneEntityCfg("robot", body_names="sfp_tip_link"),
+            "port_prim_template": "/World/envs/env_{env_i}/nic_card/sfp_port_0_link",
+        },
+    )
+    tip_port_tracking_tanh = RewTerm(
+        func=mdp.tip_to_port_distance_tanh,
+        weight=0.5,
+        params={
+            "std": 0.05,
+            "asset_cfg": SceneEntityCfg("robot", body_names="sfp_tip_link"),
+            "port_prim_template": "/World/envs/env_{env_i}/nic_card/sfp_port_0_link",
+        },
+    )
+    tip_port_tracking_exp = RewTerm(
+        func=mdp.tip_to_port_distance_exp,
+        weight=1.0,
+        params={
+            "sigma": 0.02,
+            "asset_cfg": SceneEntityCfg("robot", body_names="sfp_tip_link"),
+            "port_prim_template": "/World/envs/env_{env_i}/nic_card/sfp_port_0_link",
+        },
+    )
+
+    # -- Vertical descent progress --
+    tip_z_progress = RewTerm(
+        func=mdp.tip_to_port_z_progress,
+        weight=2.0,
+        params={
+            "asset_cfg": SceneEntityCfg("robot", body_names="sfp_tip_link"),
+            "approach_height": 0.10,
+            "port_prim_template": "/World/envs/env_{env_i}/nic_card/sfp_port_0_link",
+        },
+    )
+
+    # -- Smoothness penalties --
+    action_rate = RewTerm(func=mdp.action_rate_l2, weight=-0.0001)
+    joint_vel = RewTerm(
+        func=mdp.joint_vel_l2,
+        weight=-0.0001,
+        params={"asset_cfg": SceneEntityCfg("robot")},
+    )
+    joint_acc = RewTerm(
+        func=mdp.joint_acc_l2,
+        weight=-1.0e-7,
+        params={"asset_cfg": SceneEntityCfg("robot")},
+    )
+    joint_torques = RewTerm(
+        func=mdp.joint_torques_l2,
+        weight=-1.0e-6,
+        params={"asset_cfg": SceneEntityCfg("robot")},
+    )
+
+    # -- Safety: penalize joints approaching their limits --
+    joint_pos_limits = RewTerm(
+        func=mdp.joint_pos_limits,
+        weight=-0.1,
+        params={"asset_cfg": SceneEntityCfg("robot")},
+    )
+
+    # -- Residual regularization --
+    residual_magnitude_penalty = RewTerm(
+        func=mdp.residual_action_l2,
+        weight=-0.02,
+        params={"action_name": "arm_action"},
+    )
+
+    # -- Success bonus (sparse, only when tip reaches port) --
+    tip_port_success_bonus = RewTerm(
+        func=mdp.tip_to_port_success_condition,
+        weight=10.0,
+        params={
+            "asset_cfg": SceneEntityCfg("robot", body_names="sfp_tip_link"),
+            "position_tolerance": 0.005,
+            "port_prim_template": "/World/envs/env_{env_i}/nic_card/sfp_port_0_link",
+        },
+    )
+
+
+@configclass
+class CheatResiPTerminationsCfg:
+    """Termination terms for the cheat-insertion ResiP pipeline.
+
+    Uses the tip body ↔ port distance (not the static kinematic objects).
+    """
+
+    time_out = DoneTerm(func=mdp.time_out, time_out=True)
+
+    tip_insertion_success = DoneTerm(
+        func=mdp.tip_to_port_success_condition,
+        params={
+            "asset_cfg": SceneEntityCfg("robot", body_names="sfp_tip_link"),
+            "position_tolerance": 0.005,
+            "port_prim_template": "/World/envs/env_{env_i}/nic_card/sfp_port_0_link",
+        },
+    )
+
+
+@configclass
+class AICTaskCheatResiPEnvCfg(AICTaskEnvCfg):
+    """AIC task variant for ResiP training with a cheat-insertion base policy.
+
+    This environment is **fully self-contained** — it requires no external
+    policy server (no ZMQ, no LeRobot process).  The frozen base policy is the
+    same ground-truth IK trajectory used by ``scripts/cheat_insertion.py``,
+    packaged inside ``CheatInsertionAction``.
+
+    Training workflow
+    -----------------
+    1. The cheat base policy drives the robot through the approach → spiral-
+       descent → settle trajectory automatically.
+    2. PPO learns a *residual* correction (``residual_weight * alpha * delta``)
+       on top of the base joint targets.
+    3. After training, set ``residual_weight=0.0`` (eval) to run pure-cheat,
+       or keep it at 1.0 to evaluate the full ResiP policy.
+
+    Run training::
+
+        python scripts/rsl_rl/train.py --task AIC-Task-Cheat-v0 --num_envs 16
+    """
+
+    # Scene (same contact sensors as ResiP)
+    scene: AICTaskResiPSceneCfg = AICTaskResiPSceneCfg(num_envs=1, env_spacing=4.0)
+    # Observations (includes base_action obs from the cheat term)
+    observations: ResiPObservationsCfg = ResiPObservationsCfg()
+    # Rewards: tip-to-port body-link tracking (NOT kinematic objects)
+    rewards: CheatResiPRewardsCfg = CheatResiPRewardsCfg()
+    # Terminations: tip-to-port success + timeout
+    terminations: CheatResiPTerminationsCfg = CheatResiPTerminationsCfg()
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+
+        # ---- Shorter episode length ----
+        # The cheat insertion completes in ~600 steps (~20s at 30Hz effective).
+        # 30s gives enough margin for the residual to improve things.
+        # (Was 200s = 6000 steps — way too long, episodes just idled.)
+        self.episode_length_s = 30.0
+
+        _joint_names = [
+            "shoulder_pan_joint",
+            "shoulder_lift_joint",
+            "elbow_joint",
+            "wrist_1_joint",
+            "wrist_2_joint",
+            "wrist_3_joint",
+        ]
+
+        self.actions.arm_action = mdp.CheatInsertionActionCfg(
+            asset_name="robot",
+            joint_names=_joint_names,
+            low_level_actions=DifferentialInverseKinematicsActionCfg(
+                asset_name="robot",
+                joint_names=_joint_names,
+                body_name="wrist_3_link",
+                controller=DifferentialIKControllerCfg(
+                    command_type="pose",
+                    use_relative_mode=False,
+                    ik_method="dls",
+                    ik_params={"lambda_val": 0.05},
+                ),
+                scale=1.0,
+            ),
+            tip_body_name="sfp_tip_link",
+            wrist_body_name="wrist_3_link",
+            port_prim_path="/World/envs/env_{env_i}/nic_card/sfp_port_0_link",
+            approach_height=float(os.getenv("CHEAT_APPROACH_HEIGHT", "0.10")),
+            approach_steps=int(os.getenv("CHEAT_APPROACH_STEPS", "200")),
+            approach_hold_steps=int(os.getenv("CHEAT_APPROACH_HOLD_STEPS", "50")),
+            insertion_depth=float(os.getenv("CHEAT_INSERTION_DEPTH", "0.015")),
+            descent_step_size=float(os.getenv("CHEAT_DESCENT_STEP_SIZE", "0.0005")),
+            descent_max_z_error=float(os.getenv("CHEAT_DESCENT_MAX_Z_ERROR", "0.005")),
+            spiral_growth_rate=float(os.getenv("CHEAT_SPIRAL_GROWTH_RATE", "0.000015")),
+            spiral_max_radius=float(os.getenv("CHEAT_SPIRAL_MAX_RADIUS", "0.004")),
+            spiral_omega=float(os.getenv("CHEAT_SPIRAL_OMEGA", "0.2")),
+            alpha=0.1,
+            residual_clip=0.2,
+            base_weight=1.0,
+            residual_weight=float(os.getenv("RESIP_RESIDUAL_WEIGHT", "1.0")),
+        )
+
+        # Disable teleop devices — training is fully automated
+        self.teleop_devices = DevicesCfg(devices={})
+
+
+

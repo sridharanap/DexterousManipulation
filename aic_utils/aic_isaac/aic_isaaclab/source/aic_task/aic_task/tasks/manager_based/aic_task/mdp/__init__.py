@@ -22,6 +22,7 @@ from isaaclab.envs.mdp import *  # noqa: F401, F403
 
 from .observations import *  # noqa: F401, F403
 from .resip_action import *  # noqa: F401, F403
+from .cheat_action import *  # noqa: F401, F403
 from .rewards import (  # noqa: F401
     body_lin_acc_l2,
     ee_reaching_bonus,
@@ -38,4 +39,9 @@ from .rewards import (  # noqa: F401
     position_command_error_exp,
     position_command_error_tanh,
     residual_action_l2,
+    tip_to_port_distance,
+    tip_to_port_distance_exp,
+    tip_to_port_distance_tanh,
+    tip_to_port_success_condition,
+    tip_to_port_z_progress,
 )
