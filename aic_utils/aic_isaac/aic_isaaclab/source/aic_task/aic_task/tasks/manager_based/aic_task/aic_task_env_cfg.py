@@ -22,6 +22,7 @@ from isaaclab.managers import RewardTermCfg as RewTerm
 from isaaclab.managers import SceneEntityCfg
 from isaaclab.managers import TerminationTermCfg as DoneTerm
 from isaaclab.scene import InteractiveSceneCfg
+from isaaclab.sensors import ContactSensorCfg
 from isaaclab.utils import configclass
 from isaaclab.utils.assets import ISAAC_NUCLEUS_DIR
 from isaaclab.utils.noise import AdditiveUniformNoiseCfg as Unoise
@@ -49,6 +50,8 @@ EXTENSION_PATH = os.path.dirname(os.path.abspath(__file__))
 ##
 
 
+## TODO: later add the end effector velocites, position etc back to the observation and train base policy with the same.
+
 @configclass
 class AICTaskSceneCfg(InteractiveSceneCfg):
     """Scene for aic task: UR5e robot, aic_scene, task_board."""
@@ -67,7 +70,7 @@ class AICTaskSceneCfg(InteractiveSceneCfg):
                 solver_position_iteration_count=16,
                 solver_velocity_iteration_count=8,
             ),
-            activate_contact_sensors=False,
+            activate_contact_sensors=True,
         ),
         init_state=ArticulationCfg.InitialStateCfg(
             pos=(-0.18, -0.122, 0),
@@ -200,6 +203,7 @@ class AICTaskSceneCfg(InteractiveSceneCfg):
             rigid_props=sim_utils.RigidBodyPropertiesCfg(
                 kinematic_enabled=True,
             ),
+            activate_contact_sensors=True,
         ),
         init_state=RigidObjectCfg.InitialStateCfg(
             pos=(0.25135, 0.25229, 0.0743),
@@ -693,3 +697,174 @@ class AICTaskEnvCfg(ManagerBasedRLEnvCfg):
             controller.ik_method = "svd"
             controller.ik_params = {"k_val": 1.0, "min_singular_value": 1e-5}
             arm_action.scale = 0.05
+
+
+@configclass
+class AICTaskResiPSceneCfg(AICTaskSceneCfg):
+    """ResiP scene variant with contact sensors enabled for insertion learning."""
+
+    # Optional safety sensor. Disabled by default because this robot USD does not
+    # expose stable contact reporter APIs on the expected arm links.
+    robot_contact = None
+
+    insertion_contact = None
+
+
+@configclass
+class ResiPObservationsCfg(ObservationsCfg):
+    """Observations for residual PPO. ACT consumes raw camera sensors directly."""
+
+    @configclass
+    class PolicyCfg(ObsGroup):
+        joint_pos = ObsTerm(
+            func=mdp.joint_pos_rel, noise=Unoise(n_min=-0.01, n_max=0.01)
+        )
+        joint_vel = ObsTerm(
+            func=mdp.joint_vel_rel, noise=Unoise(n_min=-0.01, n_max=0.01)
+        )
+        eef_pose = ObsTerm(
+            func=mdp.body_pose_w,
+            params={"asset_cfg": SceneEntityCfg("robot", body_names="wrist_3_link")},
+            noise=Unoise(n_min=-0.001, n_max=0.001),
+        )
+        pose_command = ObsTerm(
+            func=mdp.generated_commands, params={"command_name": "ee_pose"}
+        )
+        body_forces = ObsTerm(
+            func=mdp.body_incoming_wrench,
+            scale=0.1,
+            params={
+                "asset_cfg": SceneEntityCfg(
+                    "robot",
+                    body_names=[
+                        "base_link",
+                        "shoulder_link",
+                        "upper_arm_link",
+                        "forearm_link",
+                        "wrist_1_link",
+                        "wrist_2_link",
+                        "wrist_3_link",
+                    ],
+                )
+            },
+        )
+        insertion_contact = None
+        base_action = ObsTerm(
+            func=mdp.base_policy_action,
+            params={"action_name": "arm_action"},
+        )
+        actions = ObsTerm(func=mdp.last_action)
+
+        def __post_init__(self):
+            self.enable_corruption = False
+            self.concatenate_terms = True
+
+    policy: PolicyCfg = PolicyCfg()
+
+
+@configclass
+class ResiPRewardsCfg(RewardsCfg):
+    """ResiP rewards add insertion progress/success and residual regularization."""
+
+    insertion_depth_progress = RewTerm(
+        func=mdp.insertion_depth_progress,
+        weight=2.0,
+        params={
+            "plug_cfg": SceneEntityCfg("nic_card"),
+            "socket_cfg": SceneEntityCfg("sc_port"),
+            "target_depth": 0.02,
+            "axis_index": 0,
+        },
+    )
+
+    insertion_success_bonus = RewTerm(
+        func=mdp.insertion_success_bonus,
+        weight=10.0,
+        params={
+            "plug_cfg": SceneEntityCfg("nic_card"),
+            "socket_cfg": SceneEntityCfg("sc_port"),
+            "position_tolerance": 0.01,
+            "orientation_tolerance": 0.2,
+        },
+    )
+
+    residual_magnitude_penalty = RewTerm(
+        func=mdp.residual_action_l2,
+        weight=-0.02,
+        params={"action_name": "arm_action"},
+    )
+
+    insertion_contact_force = RewTerm(
+        func=mdp.insertion_contact_force_tanh,
+        weight=0.25,
+        params={
+            "sensor_cfg": None,
+            "target_force": 8.0,
+            "std": 10.0,
+        },
+    )
+
+
+@configclass
+class ResiPTerminationsCfg(TerminationsCfg):
+    """ResiP-specific termination terms."""
+
+    insertion_success = DoneTerm(
+        func=mdp.insertion_success_condition,
+        params={
+            "plug_cfg": SceneEntityCfg("nic_card"),
+            "socket_cfg": SceneEntityCfg("sc_port"),
+            "position_tolerance": 0.01,
+            "orientation_tolerance": 0.2,
+        },
+    )
+
+    unsafe_robot_contact = None
+
+
+@configclass
+class AICTaskResiPEnvCfg(AICTaskEnvCfg):
+    """AIC task variant for ResiP ACT + residual PPO learning."""
+
+    scene: AICTaskResiPSceneCfg = AICTaskResiPSceneCfg(num_envs=1, env_spacing=4.0)
+    observations: ResiPObservationsCfg = ResiPObservationsCfg()
+    rewards: ResiPRewardsCfg = ResiPRewardsCfg()
+    terminations: ResiPTerminationsCfg = ResiPTerminationsCfg()
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+
+        joint_names = [
+            "shoulder_pan_joint",
+            "shoulder_lift_joint",
+            "elbow_joint",
+            "wrist_1_joint",
+            "wrist_2_joint",
+            "wrist_3_joint",
+        ]
+
+        self.actions.arm_action = mdp.ResiPActResidualActionCfg(
+            asset_name="robot",
+            joint_names=joint_names,
+            low_level_actions=JointPositionActionCfg(
+                asset_name="robot",
+                joint_names=joint_names,
+                scale=1.0,
+                use_default_offset=False,
+            ),
+            policy_server_host=os.getenv("RESIP_POLICY_SERVER_HOST", "127.0.0.1"),
+            policy_server_port=int(os.getenv("RESIP_POLICY_SERVER_PORT", "5555")),
+            policy_server_timeout_ms=int(os.getenv("RESIP_POLICY_SERVER_TIMEOUT_MS", "5000")),
+            chunk_size=30,
+            alpha=0.1,
+            residual_clip=0.2,
+            base_weight=1.0,       # 1.0 = full ACT base policy
+            residual_weight=0.5,   # 0.0 = no RL residual (debug mode); set to 1.0 for training
+            state_dim=18,
+            state_joint_dim=6,
+            image_scale=float(os.getenv("RESIP_POLICY_IMAGE_SCALE", "1.0")),
+            ee_body_name="wrist_3_link",
+            command_name="ee_pose",
+        )
+
+        self.teleop_devices = DevicesCfg(devices={})

@@ -20,10 +20,26 @@ import torch
 
 from isaaclab.assets import Articulation, RigidObject
 from isaaclab.managers import SceneEntityCfg
-from isaaclab.utils.math import combine_frame_transforms, quat_error_magnitude, quat_mul
+from isaaclab.utils.math import combine_frame_transforms, quat_error_magnitude, quat_mul, subtract_frame_transforms
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
+
+
+def _relative_pose(
+    env: ManagerBasedRLEnv,
+    plug_cfg: SceneEntityCfg,
+    socket_cfg: SceneEntityCfg,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    plug: RigidObject = env.scene[plug_cfg.name]
+    socket: RigidObject = env.scene[socket_cfg.name]
+    rel_pos, rel_quat = subtract_frame_transforms(
+        socket.data.root_pos_w,
+        socket.data.root_quat_w,
+        plug.data.root_pos_w,
+        plug.data.root_quat_w,
+    )
+    return rel_pos, rel_quat
 
 
 # ---------------------------------------------------------------------------
@@ -184,3 +200,93 @@ def body_lin_acc_l2(
     return torch.sum(
         torch.norm(asset.data.body_lin_acc_w[:, asset_cfg.body_ids, :], dim=-1), dim=1
     )
+
+
+def insertion_depth_progress(
+    env: ManagerBasedRLEnv,
+    plug_cfg: SceneEntityCfg,
+    socket_cfg: SceneEntityCfg,
+    target_depth: float,
+    axis_index: int = 0,
+) -> torch.Tensor:
+    """Dense geometric insertion progress based on relative translation along socket axis."""
+    rel_pos, _ = _relative_pose(env, plug_cfg, socket_cfg)
+    depth = torch.clamp(-rel_pos[:, axis_index], min=0.0)
+    return torch.clamp(depth / max(target_depth, 1.0e-6), max=1.0)
+
+
+def insertion_success_condition(
+    env: ManagerBasedRLEnv,
+    plug_cfg: SceneEntityCfg,
+    socket_cfg: SceneEntityCfg,
+    position_tolerance: float,
+    orientation_tolerance: float,
+    contact_sensor_cfg: SceneEntityCfg | None = None,
+    contact_threshold: float = 0.0,
+) -> torch.Tensor:
+    """Binary insertion success condition from geometry + contact force."""
+    from isaaclab.sensors import ContactSensor
+
+    rel_pos, rel_quat = _relative_pose(env, plug_cfg, socket_cfg)
+    pos_ok = torch.norm(rel_pos, dim=-1) <= position_tolerance
+    rot_ok = quat_error_magnitude(
+        rel_quat,
+        torch.tensor([1.0, 0.0, 0.0, 0.0], device=env.device).repeat(env.num_envs, 1),
+    ) <= orientation_tolerance
+
+    if contact_sensor_cfg is None:
+        contact_ok = torch.ones(env.num_envs, dtype=torch.bool, device=env.device)
+    else:
+        contact_sensor: ContactSensor = env.scene.sensors[contact_sensor_cfg.name]
+        contact_forces = contact_sensor.data.net_forces_w
+        contact_mag = torch.norm(contact_forces.reshape(env.num_envs, -1, 3), dim=-1).max(dim=1).values
+        contact_ok = contact_mag >= contact_threshold
+    return pos_ok & rot_ok & contact_ok
+
+
+def insertion_success_bonus(
+    env: ManagerBasedRLEnv,
+    plug_cfg: SceneEntityCfg,
+    socket_cfg: SceneEntityCfg,
+    position_tolerance: float,
+    orientation_tolerance: float,
+    contact_sensor_cfg: SceneEntityCfg | None = None,
+    contact_threshold: float = 0.0,
+) -> torch.Tensor:
+    """Sparse insertion success bonus."""
+    return insertion_success_condition(
+        env,
+        plug_cfg,
+        socket_cfg,
+        position_tolerance,
+        orientation_tolerance,
+        contact_sensor_cfg,
+        contact_threshold,
+    ).float()
+
+
+def residual_action_l2(env: ManagerBasedRLEnv, action_name: str) -> torch.Tensor:
+    """Penalize residual magnitude to keep corrections small and stable."""
+    term = env.action_manager.get_term(action_name)
+    residual = getattr(term, "residual_actions", None)
+    if residual is None:
+        return torch.zeros(env.num_envs, device=env.device)
+    return torch.sum(torch.square(residual), dim=-1)
+
+
+def insertion_contact_force_tanh(
+    env: ManagerBasedRLEnv,
+    sensor_cfg: SceneEntityCfg | None,
+    target_force: float,
+    std: float,
+) -> torch.Tensor:
+    """Reward contact force magnitude near a desired target band."""
+    if sensor_cfg is None:
+        return torch.zeros(env.num_envs, device=env.device)
+
+    from isaaclab.sensors import ContactSensor
+
+    contact_sensor: ContactSensor = env.scene.sensors[sensor_cfg.name]
+    contact_forces = contact_sensor.data.net_forces_w
+    contact_mag = torch.norm(contact_forces.reshape(env.num_envs, -1, 3), dim=-1).max(dim=1).values
+    return 1.0 - torch.tanh(torch.abs(contact_mag - target_force) / max(std, 1.0e-6))

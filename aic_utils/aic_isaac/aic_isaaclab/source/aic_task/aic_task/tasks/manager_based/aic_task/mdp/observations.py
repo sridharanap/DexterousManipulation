@@ -11,6 +11,7 @@ import re
 from typing import TYPE_CHECKING
 
 import torch
+from isaaclab.sensors import ContactSensor
 
 from isaaclab.managers import SceneEntityCfg
 
@@ -30,24 +31,40 @@ def contact_net_forces(
     Returns:
         Tensor of shape (num_envs, num_bodies * 3) in world frame (x,y,z per body).
     """
-    from isaaclab.sensors import ContactSensor
-
-    contact_sensor: ContactSensor = env.scene.sensors[sensor_cfg.name]
+    contact_sensor = env.scene.sensors[sensor_cfg.name]
+    if not isinstance(contact_sensor, ContactSensor):
+        raise TypeError(f"Sensor '{sensor_cfg.name}' is not a ContactSensor.")
     net = contact_sensor.data.net_forces_w  # (N, B, 3)
+    if net is None:
+        return torch.zeros(env.num_envs, 3, device=env.device)
     body_ids = sensor_cfg.body_ids
+    selected_net = net
     if body_ids is None or body_ids == slice(None):
-        if getattr(sensor_cfg, "body_names", None) is not None:
-            names = (
-                [sensor_cfg.body_names]
-                if isinstance(sensor_cfg.body_names, str)
-                else sensor_cfg.body_names
-            )
+        body_names = getattr(sensor_cfg, "body_names", None)
+        if body_names is not None:
+            names = [body_names] if isinstance(body_names, str) else list(body_names)
             pattern = re.compile(names[0] if len(names) == 1 else "|".join(names))
-            body_ids = [
+            matched_body_ids = [
                 i for i, b in enumerate(contact_sensor.body_names) if pattern.search(b)
             ]
-            if body_ids:
-                net = net[:, body_ids, :]
+            if matched_body_ids:
+                selected_net = net[:, matched_body_ids, :]
     else:
-        net = net[:, body_ids, :]
-    return net.reshape(env.num_envs, -1)
+        selected_net = net[:, body_ids, :]
+    return selected_net.reshape(env.num_envs, -1)
+
+
+def base_policy_action(
+    env: ManagerBasedRLEnv,
+    action_name: str,
+) -> torch.Tensor:
+    """Return cached ACT base action from the named action term.
+
+    Falls back to zeros when the selected action term does not expose
+    ``base_actions``.
+    """
+    term = env.action_manager.get_term(action_name)
+    base_actions = getattr(term, "base_actions", None)
+    if base_actions is None:
+        return torch.zeros(env.num_envs, term.action_dim, device=env.device)
+    return base_actions
