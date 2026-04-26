@@ -46,7 +46,7 @@ class PPORunnerCfg(RslRlOnPolicyRunnerCfg):
 @configclass
 class ResiPPPORunnerCfg(RslRlOnPolicyRunnerCfg):
     num_steps_per_env = 32
-    max_iterations = 3000
+    max_iterations = 6000
     save_interval = 50
     experiment_name = "aic_task_resip"
     empirical_normalization = True

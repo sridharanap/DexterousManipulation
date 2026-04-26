@@ -379,19 +379,29 @@ def tip_to_port_z_progress(
     env: ManagerBasedRLEnv,
     asset_cfg: SceneEntityCfg,
     approach_height: float = 0.10,
+    xy_tolerance: float = 0.005,
     port_prim_template: str = "/World/envs/env_{env_i}/nic_card/sfp_port_0_link",
 ) -> torch.Tensor:
-    """Normalised vertical progress: 0 at approach height, 1 at port Z level."""
+    """Normalised vertical progress: 0 at approach height, 1 at port Z level.
+    
+    Progress is multiplied by an XY alignment factor to prevent the agent from
+    "reward hacking" by sliding the plug down the outside of the port.
+    """
     asset: Articulation = env.scene[asset_cfg.name]
     body_id = asset_cfg.body_ids[0]
     tip_pos_w = asset.data.body_pos_w[:, body_id]
 
     port_pos_w, _ = _get_port_poses(env, port_prim_template)
     
-    # Progress: 0 when tip is at port_z + approach_height, 1 when at port_z
+    # Z Progress: 0 when tip is at port_z + approach_height, 1 when at port_z
     z_above = tip_pos_w[:, 2] - port_pos_w[:, 2]  # positive = above port
-    progress = 1.0 - torch.clamp(z_above / max(approach_height, 1e-6), 0.0, 1.0)
-    return progress
+    z_progress = 1.0 - torch.clamp(z_above / max(approach_height, 1e-6), 0.0, 1.0)
+    
+    # XY Alignment: 1.0 when perfectly aligned, drops off as it moves away
+    xy_dist = torch.norm(tip_pos_w[:, :2] - port_pos_w[:, :2], dim=-1)
+    xy_alignment = torch.exp(-(xy_dist ** 2) / (xy_tolerance ** 2))
+    
+    return z_progress * xy_alignment
 
 
 def tip_to_port_success_condition(
