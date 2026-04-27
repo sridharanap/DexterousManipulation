@@ -85,7 +85,7 @@ class CheatResiPPPORunnerCfg(ResiPPPORunnerCfg):
 
     Usage::
 
-        python scripts/rsl_rl/train.py --task AIC-Task-Cheat-v0 --num_envs 16
+        python scripts/rsl_rl/train.py --task AIC-Task-Cheat-ResiP-v0 --num_envs 16
     """
 
     experiment_name = "aic_task_cheat_resip"

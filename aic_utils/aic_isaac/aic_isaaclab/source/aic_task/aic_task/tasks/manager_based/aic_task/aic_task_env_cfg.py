@@ -21,6 +21,7 @@ from isaaclab.managers import ObservationTermCfg as ObsTerm
 from isaaclab.managers import RewardTermCfg as RewTerm
 from isaaclab.managers import SceneEntityCfg
 from isaaclab.managers import TerminationTermCfg as DoneTerm
+from isaaclab.managers import CurriculumTermCfg as CurrTerm
 from isaaclab.scene import InteractiveSceneCfg
 from isaaclab.sensors import ContactSensorCfg
 from isaaclab.utils import configclass
@@ -226,6 +227,9 @@ class AICTaskSceneCfg(InteractiveSceneCfg):
     def __post_init__(self):
         super().__post_init__()
 
+        self._setup_cameras()
+
+    def _setup_cameras(self) -> None:
         _cam_spawn = sim_utils.PinholeCameraCfg(
             focal_length=22.48,
             focus_distance=0.0,
@@ -402,7 +406,6 @@ class ObservationsCfg:
         pose_command = ObsTerm(
             func=mdp.generated_commands, params={"command_name": "ee_pose"}
         )
-
         # Body forces
         body_forces = ObsTerm(
             func=mdp.body_incoming_wrench,
@@ -410,15 +413,7 @@ class ObservationsCfg:
             params={
                 "asset_cfg": SceneEntityCfg(
                     "robot",
-                    body_names=[
-                        "base_link",
-                        "shoulder_link",
-                        "upper_arm_link",
-                        "forearm_link",
-                        "wrist_1_link",
-                        "wrist_2_link",
-                        "wrist_3_link",
-                    ],
+                    body_names=["ati_tool_link"],
                 )
             },
         )
@@ -718,6 +713,20 @@ class AICTaskResiPSceneCfg(AICTaskSceneCfg):
 
 
 @configclass
+class AICTaskCheatResiPSceneCfg(AICTaskResiPSceneCfg):
+    """Cheat ResiP scene variant without camera sensors."""
+
+    center_camera = None
+    left_camera = None
+    right_camera = None
+
+    def _setup_cameras(self) -> None:
+        self.center_camera = None
+        self.left_camera = None
+        self.right_camera = None
+
+
+@configclass
 class ResiPObservationsCfg(ObservationsCfg):
     """Observations for residual PPO. ACT consumes raw camera sensors directly."""
 
@@ -729,29 +738,13 @@ class ResiPObservationsCfg(ObservationsCfg):
         joint_vel = ObsTerm(
             func=mdp.joint_vel_rel, noise=Unoise(n_min=-0.01, n_max=0.01)
         )
-        eef_pose = ObsTerm(
-            func=mdp.body_pose_w,
-            params={"asset_cfg": SceneEntityCfg("robot", body_names="wrist_3_link")},
-            noise=Unoise(n_min=-0.001, n_max=0.001),
-        )
-        pose_command = ObsTerm(
-            func=mdp.generated_commands, params={"command_name": "ee_pose"}
-        )
         body_forces = ObsTerm(
             func=mdp.body_incoming_wrench,
             scale=0.1,
             params={
                 "asset_cfg": SceneEntityCfg(
                     "robot",
-                    body_names=[
-                        "base_link",
-                        "shoulder_link",
-                        "upper_arm_link",
-                        "forearm_link",
-                        "wrist_1_link",
-                        "wrist_2_link",
-                        "wrist_3_link",
-                    ],
+                    body_names=["ati_tool_link"],
                 )
             },
         )
@@ -801,15 +794,23 @@ class ResiPRewardsCfg(RewardsCfg):
         params={"action_name": "arm_action"},
     )
 
-    insertion_contact_force = RewTerm(
-        func=mdp.insertion_contact_force_tanh,
-        weight=0.25,
+    insertion_contact_force = None
+
+    # Use ATI wrench-based shaping instead of contact sensors.
+    ati_force_target = RewTerm(
+        func=mdp.body_incoming_wrench_force_tanh,
+        weight=0.05,
         params={
-            "sensor_cfg": None,
-            "target_force": 8.0,
-            "std": 10.0,
+            "asset_cfg": SceneEntityCfg("robot", body_names="ati_tool_link"),
+            "target_force": 6.0,
+            "std": 8.0,
         },
     )
+
+    # Remove torque penalty to avoid overlap with other smoothness/safety terms.
+    joint_torques = None
+
+    time_penalty = RewTerm(func=mdp.step_penalty, weight=-0.001)
 
 
 @configclass
@@ -870,7 +871,7 @@ class AICTaskResiPEnvCfg(AICTaskEnvCfg):
             state_dim=18,
             state_joint_dim=6,
             image_scale=float(os.getenv("RESIP_POLICY_IMAGE_SCALE", "1.0")),
-            ee_body_name="wrist_3_link",
+            ft_sensor_body_name="ati_tool_link",
             command_name="ee_pose",
         )
 
@@ -880,48 +881,32 @@ class AICTaskResiPEnvCfg(AICTaskEnvCfg):
 
 @configclass
 class CheatResiPRewardsCfg:
-    """Reward terms for the cheat-insertion ResiP pipeline.
-
-    Unlike ``ResiPRewardsCfg`` (which measures kinematic scene objects that
-    never move), these rewards use the **robot's tip body** position relative
-    to the port frame read from the USD stage.
-
-    Disabled rewards:
-    - Command-tracking (ee_pose command is random and irrelevant)
-    - insertion_depth_progress (measures two static kinematic objects)
-    - insertion_success_bonus (same kinematic issue)
-    - insertion_contact_force (contact sensor is None)
+    """Rewards for the ResiP pipeline (residual RL) with the cheat-insertion base policy.
 
     Active rewards:
-    - tip_to_port_distance_tanh: dense signal driving tip toward port
-    - tip_to_port_distance_exp: sharp bonus at very close range
-    - tip_to_port_z_progress: rewards vertical descent
-    - Smoothness penalties (action_rate, joint_vel, joint_acc, joint_torques)
-    - joint_pos_limits safety penalty
+    - tip_port_tracking_tanh: dense signal toward port
+    - tip_to_port_z_progress: rewards vertical descent (with XY alignment factor)
+    - Smoothness: action_rate, joint_vel, joint_acc, joint_jerk, ee_acc, ee_jerk
+    - Safety: joint_pos_limits, ati_force_target
     - residual_magnitude_penalty: keeps PPO corrections small
+    - tip_port_success_bonus: sparse completion reward
+    - time_penalty: encourages faster insertion
     """
 
-    # -- Tip-to-port tracking (dense) --
-    tip_port_tracking = RewTerm(
-        func=mdp.tip_to_port_distance,
-        weight=-0.5,
-        params={
-            "asset_cfg": SceneEntityCfg("robot", body_names="sfp_tip_link"),
-            "port_prim_template": "/World/envs/env_{env_i}/nic_card/sfp_port_0_link",
-        },
-    )
     tip_port_tracking_tanh = RewTerm(
         func=mdp.tip_to_port_distance_tanh,
-        weight=0.5,
+        weight=1.0,
         params={
             "std": 0.05,
             "asset_cfg": SceneEntityCfg("robot", body_names="sfp_tip_link"),
             "port_prim_template": "/World/envs/env_{env_i}/nic_card/sfp_port_0_link",
         },
     )
+
+    # Optional curriculum hook: keep disabled by default and increase via curriculum later. Sharp bonus at close range to encourage precise alignment.
     tip_port_tracking_exp = RewTerm(
         func=mdp.tip_to_port_distance_exp,
-        weight=1.0,
+        weight=0.0,
         params={
             "sigma": 0.02,
             "asset_cfg": SceneEntityCfg("robot", body_names="sfp_tip_link"),
@@ -929,13 +914,13 @@ class CheatResiPRewardsCfg:
         },
     )
 
-    # -- Vertical descent progress --
     tip_z_progress = RewTerm(
         func=mdp.tip_to_port_z_progress,
         weight=2.0,
         params={
             "asset_cfg": SceneEntityCfg("robot", body_names="sfp_tip_link"),
             "approach_height": 0.10,
+            "xy_tolerance": 0.005,
             "port_prim_template": "/World/envs/env_{env_i}/nic_card/sfp_port_0_link",
         },
     )
@@ -952,17 +937,35 @@ class CheatResiPRewardsCfg:
         weight=-1.0e-7,
         params={"asset_cfg": SceneEntityCfg("robot")},
     )
-    joint_torques = RewTerm(
-        func=mdp.joint_torques_l2,
-        weight=-1.0e-6,
+    joint_jerk = RewTerm(
+        func=mdp.joint_jerk_l2,
+        weight=-1.0e-8,
         params={"asset_cfg": SceneEntityCfg("robot")},
     )
-
-    # -- Safety: penalize joints approaching their limits --
+    ee_acc = RewTerm(
+        func=mdp.body_lin_acc_l2,
+        weight=-1.0e-7,
+        params={"asset_cfg": SceneEntityCfg("robot", body_names="wrist_3_link")},
+    )
+    ee_jerk = RewTerm(
+        func=mdp.body_lin_jerk_l2,
+        weight=-1.0e-8,
+        params={"asset_cfg": SceneEntityCfg("robot", body_names="wrist_3_link")},
+    )
+    # -- Safety penalties --
     joint_pos_limits = RewTerm(
         func=mdp.joint_pos_limits,
         weight=-0.1,
         params={"asset_cfg": SceneEntityCfg("robot")},
+    )
+    ati_force_target = RewTerm(
+        func=mdp.body_incoming_wrench_force_tanh,
+        weight=0.005,
+        params={
+            "asset_cfg": SceneEntityCfg("robot", body_names="ati_tool_link"),
+            "target_force": 6.0,
+            "std": 8.0,
+        },
     )
 
     # -- Residual regularization --
@@ -972,16 +975,57 @@ class CheatResiPRewardsCfg:
         params={"action_name": "arm_action"},
     )
 
-    # -- Success bonus (sparse, only when tip reaches port) --
+    # -- Success bonus --
     tip_port_success_bonus = RewTerm(
         func=mdp.tip_to_port_success_condition,
         weight=10.0,
         params={
             "asset_cfg": SceneEntityCfg("robot", body_names="sfp_tip_link"),
             "position_tolerance": 0.005,
+            "xy_tolerance": 0.004,
+            "z_min_offset": -0.020,
+            "z_max_offset": 0.004,
             "port_prim_template": "/World/envs/env_{env_i}/nic_card/sfp_port_0_link",
         },
     )
+
+    time_penalty = RewTerm(func=mdp.step_penalty, weight=-0.001)
+
+
+@configclass
+class CurriculumCfg:
+    """Curriculum terms for the MDP."""
+    
+    # TODO: Add the curriculum terms properly, with correct step counts.
+
+    # Wean off smoothness rewards over time
+    joint_jerk_weaning = CurrTerm(
+        func=mdp.modify_reward_weight,
+        params={"term_name": "joint_jerk", "weight": -1.0e-10, "num_steps": 50000},
+    )
+    ee_jerk_weaning = CurrTerm(
+        func=mdp.modify_reward_weight,
+        params={"term_name": "ee_jerk", "weight": -1.0e-10, "num_steps": 50000},
+    )
+    ee_acc_weaning = CurrTerm(
+        func=mdp.modify_reward_weight,
+        params={"term_name": "ee_acc", "weight": -1.0e-9, "num_steps": 50000},
+    )
+
+    # Gradually introduce sharper close-range shaping after coarse alignment stabilizes.
+    exp_distance_curriculum = CurrTerm(
+        func=mdp.modify_reward_weight,
+        params={"term_name": "tip_port_tracking_exp", "weight": 0.2, "num_steps": 80000},
+    )
+
+    # Slowly ramp force-target shaping to reduce hovering behavior early in training.
+    ati_force_curriculum = CurrTerm(
+        func=mdp.modify_reward_weight,
+        params={"term_name": "ati_force_target", "weight": 0.12, "num_steps": 80000},
+    )
+
+    # TODO: Add a partial-insertion success curriculum (XY aligned + relaxed Z)
+    # once a tolerance-scheduling utility is available for termination/reward params.
 
 
 @configclass
@@ -998,6 +1042,9 @@ class CheatResiPTerminationsCfg:
         params={
             "asset_cfg": SceneEntityCfg("robot", body_names="sfp_tip_link"),
             "position_tolerance": 0.005,
+            "xy_tolerance": 0.004,
+            "z_min_offset": -0.020,
+            "z_max_offset": 0.004,
             "port_prim_template": "/World/envs/env_{env_i}/nic_card/sfp_port_0_link",
         },
     )
@@ -1023,15 +1070,17 @@ class AICTaskCheatResiPEnvCfg(AICTaskEnvCfg):
 
     Run training::
 
-        python scripts/rsl_rl/train.py --task AIC-Task-Cheat-v0 --num_envs 16
+        python scripts/rsl_rl/train.py --task AIC-Task-Cheat-ResiP-v0 --num_envs 16
     """
 
-    # Scene (same contact sensors as ResiP)
-    scene: AICTaskResiPSceneCfg = AICTaskResiPSceneCfg(num_envs=1, env_spacing=4.0)
+    # Scene (same contact sensors as ResiP, but without camera sensors)
+    scene: AICTaskCheatResiPSceneCfg = AICTaskCheatResiPSceneCfg(num_envs=1, env_spacing=4.0)
     # Observations (includes base_action obs from the cheat term)
     observations: ResiPObservationsCfg = ResiPObservationsCfg()
     # Rewards: tip-to-port body-link tracking (NOT kinematic objects)
     rewards: CheatResiPRewardsCfg = CheatResiPRewardsCfg()
+    # Curriculum
+    curriculum: CurriculumCfg = CurriculumCfg()
     # Terminations: tip-to-port success + timeout
     terminations: CheatResiPTerminationsCfg = CheatResiPTerminationsCfg()
 

@@ -167,17 +167,17 @@ class ResiPActResidualAction(ActionTerm):
         left = self._prepare_camera_tensor("left_camera", env_ids, "observation.images.left_camera")
         right = self._prepare_camera_tensor("right_camera", env_ids, "observation.images.right_camera")
 
-        ee_body_ids, _ = self.robot.find_bodies(self.cfg.ee_body_name)
-        ee_body_id = ee_body_ids[0]
+        ft_body_ids, _ = self.robot.find_bodies(self.cfg.ft_sensor_body_name)
+        ft_body_id = ft_body_ids[0]
 
         # These are computed but not sent — kept for potential future use or debugging.
-        # The ACT policy only needs joint_pos, joint_vel, and EE wrench as state.
-        ee_pos = self.robot.data.body_pos_w[env_ids, ee_body_id]
-        ee_quat_wxyz = self.robot.data.body_quat_w[env_ids, ee_body_id]
+        # The ACT policy state uses joint_pos, joint_vel, and wrench from the configured F/T link.
+        ee_pos = self.robot.data.body_pos_w[env_ids, ft_body_id]
+        ee_quat_wxyz = self.robot.data.body_quat_w[env_ids, ft_body_id]
 
         q = self.robot.data.joint_pos[env_ids]
         qd = self.robot.data.joint_vel[env_ids]
-        wrench = self.robot.data.body_incoming_joint_wrench_b[env_ids, ee_body_id]
+        wrench = self.robot.data.body_incoming_joint_wrench_b[env_ids, ft_body_id]
 
         state = torch.zeros(env_ids.numel(), self.cfg.state_dim, device=self.device)
         state[:, 0:6] = q[:, :6]
@@ -250,7 +250,7 @@ class ResiPActResidualActionCfg(ActionTermCfg):
     state_joint_dim: int = 6
     image_scale: float = 1.0
 
-    ee_body_name: str = "wrist_3_link"
+    ft_sensor_body_name: str = "ati_tool_link"
     command_name: str = "ee_pose"
 
     action_dim_adapter: Literal["drop_last", "pad_zero"] = "drop_last"

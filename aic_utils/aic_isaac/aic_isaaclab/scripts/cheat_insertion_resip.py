@@ -12,7 +12,7 @@ allows an optional residual PPO policy to be fused on top.
 
 Two modes
 ---------
-* **Cheat mode** (default, ``--task AIC-Task-Cheat-v0``):
+* **Cheat mode** (default, ``--task AIC-Task-Cheat-ResiP-v0``):
     The base policy is the geometry-driven cheat insertion. No LeRobot
     server is needed.  Set ``RESIP_RESIDUAL_WEIGHT=1.0`` to enable residual
     PPO training on top.
@@ -24,7 +24,7 @@ Two modes
 Usage
 -----
     # Cheat base policy (no server)
-    python scripts/cheat_insertion_resip.py --task AIC-Task-Cheat-v0
+    python scripts/cheat_insertion_resip.py --task AIC-Task-Cheat-ResiP-v0
 
     # LeRobot base policy (server must be running first)
     python scripts/cheat_insertion_resip.py --task AIC-Task-ResiP-v0
@@ -70,8 +70,8 @@ parser.add_argument(
 parser.add_argument(
     "--task",
     type=str,
-    default="AIC-Task-Cheat-v0",
-    help="Gym task ID. Use 'AIC-Task-Cheat-v0' for cheat base policy or "
+    default="AIC-Task-Cheat-ResiP-v0",
+    help="Gym task ID. Use 'AIC-Task-Cheat-ResiP-v0' for cheat base policy or "
          "'AIC-Task-ResiP-v0' for LeRobot ZMQ server.",
 )
 parser.add_argument(

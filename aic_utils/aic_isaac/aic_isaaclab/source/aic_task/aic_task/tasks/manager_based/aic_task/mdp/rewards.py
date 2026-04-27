@@ -192,16 +192,6 @@ def joint_pos_limits(
     return torch.sum(out_of_limits, dim=1)
 
 
-def body_lin_acc_l2(
-    env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")
-) -> torch.Tensor:
-    """Penalize linear acceleration of selected bodies (encourages gentle motion)."""
-    asset: Articulation = env.scene[asset_cfg.name]
-    return torch.sum(
-        torch.norm(asset.data.body_lin_acc_w[:, asset_cfg.body_ids, :], dim=-1), dim=1
-    )
-
-
 def insertion_depth_progress(
     env: ManagerBasedRLEnv,
     plug_cfg: SceneEntityCfg,
@@ -409,19 +399,99 @@ def tip_to_port_success_condition(
     asset_cfg: SceneEntityCfg,
     position_tolerance: float = 0.005,
     port_prim_template: str = "/World/envs/env_{env_i}/nic_card/sfp_port_0_link",
+    xy_tolerance: float | None = None,
+    z_min_offset: float | None = None,
+    z_max_offset: float | None = None,
 ) -> torch.Tensor:
-    """Termination condition: True when tip body is within *position_tolerance* of the port.
+    """Termination condition for tip insertion success.
 
     Args:
         asset_cfg: SceneEntityCfg for the robot, with ``body_names`` set to the
             tip link (e.g. ``"sfp_tip_link"``).
-        position_tolerance: L2 distance threshold (m).
+        position_tolerance: L2 distance threshold (m) used in default radial mode.
         port_prim_template: USD prim path template with ``{env_i}`` placeholder.
+        xy_tolerance: Optional XY radial tolerance (m) around the port center.
+            If provided, switches success logic to XY+Z window mode.
+        z_min_offset: Optional lower bound (m) for ``tip_z - port_z``.
+            Negative values mean the tip is below the port plane.
+        z_max_offset: Optional upper bound (m) for ``tip_z - port_z``.
 
     Returns:
         Boolean tensor (num_envs,).  True = insertion success.
     """
-    dist = tip_to_port_distance(env, asset_cfg, port_prim_template)
-    return dist < position_tolerance
+    if xy_tolerance is None and z_min_offset is None and z_max_offset is None:
+        dist = tip_to_port_distance(env, asset_cfg, port_prim_template)
+        return dist < position_tolerance
+
+    asset: Articulation = env.scene[asset_cfg.name]
+    body_id = asset_cfg.body_ids[0]
+    tip_pos_w = asset.data.body_pos_w[:, body_id]
+    port_pos_w, _ = _get_port_poses(env, port_prim_template)
+    delta = tip_pos_w - port_pos_w
+
+    xy_tol = position_tolerance if xy_tolerance is None else xy_tolerance
+    xy_ok = torch.norm(delta[:, :2], dim=-1) < xy_tol
+
+    z_ok = torch.ones(env.num_envs, dtype=torch.bool, device=env.device)
+    if z_min_offset is not None:
+        z_ok = z_ok & (delta[:, 2] >= z_min_offset)
+    if z_max_offset is not None:
+        z_ok = z_ok & (delta[:, 2] <= z_max_offset)
+
+    return xy_ok & z_ok
+
+def joint_jerk_l2(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
+    """Penalize joint jerk using L2-norm."""
+    asset: Articulation = env.scene[asset_cfg.name]
+    curr_acc = asset.data.joint_acc
+    if not hasattr(env, "_prev_joint_acc"):
+        env._prev_joint_acc = curr_acc.clone()
+    jerk = (curr_acc - env._prev_joint_acc) / env.step_dt
+    env._prev_joint_acc[:] = curr_acc
+    return torch.sum(torch.square(jerk), dim=1)
 
 
+def body_lin_jerk_l2(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
+    """Penalize body linear jerk using L2-norm."""
+    asset: Articulation = env.scene[asset_cfg.name]
+    curr_acc = asset.data.body_lin_acc_w[:, asset_cfg.body_ids[0]]
+    if not hasattr(env, "_prev_body_lin_acc"):
+        env._prev_body_lin_acc = curr_acc.clone()
+    jerk = (curr_acc - env._prev_body_lin_acc) / env.step_dt
+    env._prev_body_lin_acc[:] = curr_acc
+    return torch.sum(torch.square(jerk), dim=1)
+
+
+def body_lin_acc_l2(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
+    """Penalize body linear acceleration using L2-norm."""
+    asset: Articulation = env.scene[asset_cfg.name]
+    return torch.sum(torch.square(asset.data.body_lin_acc_w[:, asset_cfg.body_ids[0]]), dim=1)
+
+
+def body_incoming_wrench_l2(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg) -> torch.Tensor:
+    """Penalize incoming wrench magnitude on specified bodies."""
+    asset: Articulation = env.scene[asset_cfg.name]
+    # body_incoming_joint_wrench_b shape is (N, B, 6)
+    wrench = asset.data.body_incoming_joint_wrench_b[:, asset_cfg.body_ids[0]]
+    return torch.sum(torch.square(wrench), dim=1)
+
+
+def body_incoming_wrench_force_tanh(
+    env: ManagerBasedRLEnv,
+    asset_cfg: SceneEntityCfg,
+    target_force: float,
+    std: float,
+) -> torch.Tensor:
+    """Reward ATI force magnitude near a desired target band.
+
+    Uses only the force part (Fx, Fy, Fz) of the 6D incoming wrench.
+    """
+    asset: Articulation = env.scene[asset_cfg.name]
+    wrench = asset.data.body_incoming_joint_wrench_b[:, asset_cfg.body_ids[0]]
+    force_mag = torch.norm(wrench[:, :3], dim=-1)
+    return 1.0 - torch.tanh(torch.abs(force_mag - target_force) / max(std, 1.0e-6))
+
+
+def step_penalty(env: ManagerBasedRLEnv) -> torch.Tensor:
+    """Constant per-step cost to encourage faster task completion."""
+    return torch.ones(env.num_envs, device=env.device)
