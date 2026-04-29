@@ -919,9 +919,10 @@ class CheatResiPRewardsCfg:
         weight=2.0,
         params={
             "asset_cfg": SceneEntityCfg("robot", body_names="sfp_tip_link"),
-            "approach_height": 0.10,
+            "approach_height": 0.05,
             "xy_tolerance": 0.005,
             "port_prim_template": "/World/envs/env_{env_i}/nic_card/sfp_port_0_link",
+            "port_surface_offset": 0.0458,
         },
     )
 
@@ -963,8 +964,8 @@ class CheatResiPRewardsCfg:
         weight=0.005,
         params={
             "asset_cfg": SceneEntityCfg("robot", body_names="ati_tool_link"),
-            "target_force": 6.0,
-            "std": 8.0,
+            "target_force": 2.0,
+            "std": 4.0,
         },
     )
 
@@ -1120,10 +1121,11 @@ class AICTaskCheatResiPEnvCfg(AICTaskEnvCfg):
             tip_body_name="sfp_tip_link",
             wrist_body_name="wrist_3_link",
             port_prim_path="/World/envs/env_{env_i}/nic_card/sfp_port_0_link",
-            approach_height=float(os.getenv("CHEAT_APPROACH_HEIGHT", "0.10")),
+            port_surface_offset=float(os.getenv("CHEAT_PORT_SURFACE_OFFSET", "0.0458")),
+            approach_height=float(os.getenv("CHEAT_APPROACH_HEIGHT", "0.05")),
             approach_steps=int(os.getenv("CHEAT_APPROACH_STEPS", "200")),
             approach_hold_steps=int(os.getenv("CHEAT_APPROACH_HOLD_STEPS", "50")),
-            insertion_depth=float(os.getenv("CHEAT_INSERTION_DEPTH", "0.015")),
+            insertion_depth=float(os.getenv("CHEAT_INSERTION_DEPTH", "0.001")),
             descent_step_size=float(os.getenv("CHEAT_DESCENT_STEP_SIZE", "0.0005")),
             descent_max_z_error=float(os.getenv("CHEAT_DESCENT_MAX_Z_ERROR", "0.005")),
             spiral_growth_rate=float(os.getenv("CHEAT_SPIRAL_GROWTH_RATE", "0.000015")),

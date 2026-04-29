@@ -137,7 +137,8 @@ class CheatInsertionAction(ActionTerm):
         self._wrist_in_tip_quat = torch.zeros(N, 4, device=D)
         self._wrist_in_tip_quat[:, 0] = 1.0
         self._port_pos_b = torch.zeros(N, 3, device=D)
-        self._z_offset = torch.full((N,), cfg.approach_height, device=D)
+        self._port_surface_pos_b = torch.zeros(N, 3, device=D)
+        self._z_offset = torch.full((N,), cfg.approach_height + cfg.port_surface_offset, device=D)
         self._insert_tip_pos_b = torch.zeros(N, 3, device=D)
         self._tip_body_id: int | None = None
         self._wrist_body_id: int | None = None
@@ -176,7 +177,7 @@ class CheatInsertionAction(ActionTerm):
 
         self._phase[env_ids] = _Phase.APPROACH
         self._step_counter[env_ids] = 0
-        self._z_offset[env_ids] = self.cfg.approach_height
+        self._z_offset[env_ids] = self.cfg.approach_height + self.cfg.port_surface_offset
         self._geometry_ready[env_ids] = False
 
         self._base_actions[env_ids] = 0.0
@@ -304,8 +305,12 @@ class CheatInsertionAction(ActionTerm):
             tip_pos_b, tip_quat_b, wrist_pos_b, wrist_quat_b
         )
 
-        # Approach target: XY aligned with port, Z = port_z + approach_height
-        approach_tip_pos_b = port_pos_b.clone()
+        # Port surface pose (link at max depth, surface is above by offset)
+        port_surface_pos_b = port_pos_b.clone()
+        port_surface_pos_b[:, 2] += self.cfg.port_surface_offset
+
+        # Approach target: XY aligned with port surface, Z = surface_z + approach_height
+        approach_tip_pos_b = port_surface_pos_b.clone()
         approach_tip_pos_b[:, 2] += self.cfg.approach_height
 
         # Flip orientation so the SFP module faces the port
@@ -320,7 +325,8 @@ class CheatInsertionAction(ActionTerm):
         self._wrist_in_tip_pos[env_ids] = wrist_in_tip_pos
         self._wrist_in_tip_quat[env_ids] = wrist_in_tip_quat
         self._port_pos_b[env_ids] = port_pos_b
-        self._z_offset[env_ids] = self.cfg.approach_height
+        self._port_surface_pos_b[env_ids] = port_surface_pos_b
+        self._z_offset[env_ids] = self.cfg.approach_height + self.cfg.port_surface_offset
         self._insert_tip_pos_b[env_ids] = approach_tip_pos_b.clone()
 
         # Snapshot of tip pose at reset time (used for slerp)
@@ -405,6 +411,8 @@ class CheatInsertionAction(ActionTerm):
                         curr_tip_w.unsqueeze(0),
                         self.robot.data.body_quat_w[m_idx:m_idx+1, self._tip_body_id],
                     )
+                    # z_off is measured from the port link base, so do not add the
+                    # surface offset a second time here.
                     target_z = self._port_pos_b[m_idx, 2].item() + z_off
                     current_z = curr_tip_b[0, 2].item()
                     if current_z - target_z < self.cfg.descent_max_z_error:
@@ -463,8 +471,12 @@ class CheatInsertionActionCfg(ActionTermCfg):
     #   "/World/envs/env_{env_i}/nic_card/sfp_port_0_link"
     port_prim_path: str = "/World/envs/env_{env_i}/nic_card/sfp_port_0_link"
 
+    # ---- port geometry offsets ----
+    port_surface_offset: float = 0.0458
+    """Offset from port depth link to port surface along +Z (m)."""
+
     # ---- cheat-code motion parameters ----
-    approach_height: float = 0.10
+    approach_height: float = 0.05
     """Z offset above the port for the approach waypoint (m)."""
 
     approach_steps: int = 200
@@ -473,7 +485,7 @@ class CheatInsertionActionCfg(ActionTermCfg):
     approach_hold_steps: int = 50
     """Steps to hold at the approach waypoint before descending."""
 
-    insertion_depth: float = 0.015
+    insertion_depth: float = 0.005
     """How far below the port surface to push (m)."""
 
     descent_step_size: float = 0.0005

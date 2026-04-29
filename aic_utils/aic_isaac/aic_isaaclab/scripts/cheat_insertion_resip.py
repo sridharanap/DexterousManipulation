@@ -35,10 +35,11 @@ Environment variables
 ---------------------
 Motion parameters (only apply to cheat mode):
 
-    CHEAT_APPROACH_HEIGHT       Z offset above port (default 0.10 m)
+    CHEAT_APPROACH_HEIGHT       Z offset above port (default 0.05 m)
+    CHEAT_PORT_SURFACE_OFFSET   Port surface offset above depth link (default 0.0458 m)
     CHEAT_APPROACH_STEPS        Approach interpolation steps (default 200)
     CHEAT_APPROACH_HOLD_STEPS   Hold steps before descent (default 50)
-    CHEAT_INSERTION_DEPTH       Depth below port surface (default 0.015 m)
+    CHEAT_INSERTION_DEPTH       Depth below port surface (default 0.005 m)
     CHEAT_DESCENT_STEP_SIZE     Z decrement per step (default 0.0005 m)
     CHEAT_SPIRAL_GROWTH_RATE    Spiral radius growth (default 1.5e-5 m/step)
     CHEAT_SPIRAL_MAX_RADIUS     Maximum spiral radius (default 0.004 m)

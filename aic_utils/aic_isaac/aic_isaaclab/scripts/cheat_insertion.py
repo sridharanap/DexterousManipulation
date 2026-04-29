@@ -15,6 +15,15 @@ simple two-phase linear motion to insert the plug into the port:
 
 Usage:
     python scripts/cheat_insertion.py --task AIC-Task-v0
+    --port_surface_offset 0.0458
+
+Command-line parameters:
+    --approach_height           Z offset above the port surface (default 0.05 m)
+    --port_surface_offset       Offset from port link to surface (default 0.0458 m)
+    --insertion_depth           Depth below port surface (default 0.005 m)
+    --approach_steps            Steps for approach phase (default 200)
+    --descent_step_size         Z decrement per step (default 0.0005 m)
+    --settle_seconds            Hold time after insertion (default 3.0 s)
 
 The script uses the Differential IK action space already configured in the
 AICTaskEnvCfg (absolute-pose mode).  No ROS, no learned policy — just
@@ -45,13 +54,19 @@ parser.add_argument(
 parser.add_argument(
     "--approach_height",
     type=float,
-    default=0.10,
+    default=0.05,
     help="Z offset above the port for the approach waypoint (metres).",
+)
+parser.add_argument(
+    "--port_surface_offset",
+    type=float,
+    default=0.0458,
+    help="Offset from port depth link to port surface along +Z (metres).",
 )
 parser.add_argument(
     "--insertion_depth",
     type=float,
-    default=0.015,
+    default=0.005,
     help="How far below the port surface to push (metres).",
 )
 parser.add_argument(
@@ -251,9 +266,10 @@ def main():
         print(f"[cheat_insertion] Port quat (robot frame): quat={port_quat_b[0].tolist()}")
 
         # -- Phase 1: Approach – move above the port --------------------------------
-        # Target: XY of the port, Z = port_z + approach_height
+        # Target: XY of the port, Z = port_z + approach_height + port_surface_offset
         approach_tip_pos_b = port_pos_b.clone()
-        approach_tip_pos_b[:, 2] += args_cli.approach_height  # raise above port
+        approach_tip_pos_b[:, 2] += args_cli.port_surface_offset  # at surface of the port
+        approach_tip_pos_b[:, 2] += args_cli.approach_height  # additional height for approach waypoint
 
         # Align the tip orientation with the port orientation, but invert Z
         # Rotate 180 degrees around local X axis: quat_x180 = [0, 1, 0, 0] (w, x, y, z)
@@ -318,10 +334,10 @@ def main():
 
         # -- Phase 2: Descend / Insert (with Spiral Search Wiggle) ------------------
         print(f"\n[cheat_insertion] === Phase 2: Descent & Insertion (Spiral Search) ===")
-        print(f"[cheat_insertion] Descending from z_offset={args_cli.approach_height:.4f} "
+        print(f"[cheat_insertion] Descending from z_offset={args_cli.approach_height+args_cli.port_surface_offset:.4f} "
               f"to z_offset={-args_cli.insertion_depth:.4f}")
 
-        z_offset = args_cli.approach_height
+        z_offset = args_cli.approach_height + args_cli.port_surface_offset
         insert_tip_pos_b = approach_tip_pos_b.clone()
         step = 0
         import math
