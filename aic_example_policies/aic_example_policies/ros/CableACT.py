@@ -1,12 +1,7 @@
-import time
-import json
-import os
-import torch
-import numpy as np
-import cv2
-import draccus
+from __future__ import annotations
+
 from pathlib import Path
-from typing import Callable, Dict, Any, List
+from typing import Dict
 from rclpy.node import Node
 
 from aic_model.policy import (
@@ -23,22 +18,37 @@ from aic_control_interfaces.msg import (
     TrajectoryGenerationMode,
 )
 
-# LeRobot & Safetensors
-from lerobot.policies.act.modeling_act import ACTPolicy
-from lerobot.policies.act.configuration_act import ACTConfig
-from safetensors.torch import load_file
-
 
 class CableACT(Policy):
     def __init__(self, parent_node: Node):
         super().__init__(parent_node)
+        import json
+        import os
+
+        os.environ.setdefault("HF_HUB_OFFLINE", "1")
+        os.environ.setdefault("HF_DATASETS_OFFLINE", "1")
+        os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
+        os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+
+        import cv2
+        import draccus
+        import numpy as np
+        import torch
+        from lerobot.policies.act.configuration_act import ACTConfig
+        from lerobot.policies.act.modeling_act import ACTPolicy
+        from safetensors.torch import load_file
+
+        self._cv2 = cv2
+        self._np = np
+        self._torch = torch
+
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
         # -------------------------------------------------------------------------
         # 1. Configuration & Weights Loading (local checkpoints)
         # -------------------------------------------------------------------------
         default_policy_path = Path(
-            "/home/ashwin/coding/ws_aic/src/DexterousManipulation/outputs/train/act_CC_sc_port_trial_0/checkpoints/020000/pretrained_model"
+            "/ws_aic/pretrained_model"
         )
         policy_path = Path(os.environ.get("AIC_ACT_POLICY_PATH", str(default_policy_path)))
 
@@ -53,6 +63,8 @@ class CableACT(Policy):
             config_dict = json.load(f)
             if "type" in config_dict:
                 del config_dict["type"]
+            if config_dict.get("pretrained_backbone_weights"):
+                config_dict["pretrained_backbone_weights"] = None
 
         config = draccus.decode(ACTConfig, config_dict)
 
@@ -67,7 +79,10 @@ class CableACT(Policy):
         # -------------------------------------------------------------------------
         # 2. Normalization Stats Loading
         # -------------------------------------------------------------------------
-        stats_path = policy_path / "policy_preprocessor_step_3_normalizer_processor.safetensors"
+        stats_path = (
+            policy_path
+            / "policy_preprocessor_step_3_normalizer_processor.safetensors"
+        )
         stats = load_file(stats_path)
 
         def get_stat(key, shape):
@@ -114,15 +129,18 @@ class CableACT(Policy):
 
         self.get_logger().info("Normalization statistics loaded successfully.")
 
-    @staticmethod
     def _img_to_tensor(
+        self,
         raw_img,
-        device: torch.device,
         scale: float,
-        mean: torch.Tensor,
-        std: torch.Tensor,
-    ) -> torch.Tensor:
+        mean,
+        std,
+    ):
         """Converts ROS Image -> Resized -> Permuted -> Normalized Tensor."""
+        np = self._np
+        cv2 = self._cv2
+        torch = self._torch
+
         img_np = np.frombuffer(raw_img.data, dtype=np.uint8).reshape(
             raw_img.height, raw_img.width, 3
         )
@@ -138,30 +156,30 @@ class CableACT(Policy):
             .float()
             .div(255.0)
             .unsqueeze(0)
-            .to(device)
+            .to(self.device)
         )
 
         return (tensor - mean) / std
 
     def prepare_observations(self, obs_msg: Observation) -> Dict[str, torch.Tensor]:
+        np = self._np
+        torch = self._torch
+
         obs = {
             "observation.images.left_camera": self._img_to_tensor(
                 obs_msg.left_image,
-                self.device,
                 self.image_scaling,
                 self.img_stats["left"]["mean"],
                 self.img_stats["left"]["std"],
             ),
             "observation.images.center_camera": self._img_to_tensor(
                 obs_msg.center_image,
-                self.device,
                 self.image_scaling,
                 self.img_stats["center"]["mean"],
                 self.img_stats["center"]["std"],
             ),
             "observation.images.right_camera": self._img_to_tensor(
                 obs_msg.right_image,
-                self.device,
                 self.image_scaling,
                 self.img_stats["right"]["mean"],
                 self.img_stats["right"]["std"],
@@ -228,7 +246,10 @@ class CableACT(Policy):
             ),
         )
 
-        start_time = time.time()
+        torch = self._torch
+        np = self._np
+
+        start_time = self.time_now()
 
         # Determine time limit (seconds) from the Task message, falling back to 30s
         time_limit = 30.0
@@ -242,8 +263,8 @@ class CableACT(Policy):
 
         self.get_logger().info(f"Using time_limit={time_limit}s for insert_cable()")
 
-        while time.time() - start_time < time_limit:
-            loop_start = time.time()
+        while (self.time_now() - start_time).nanoseconds < time_limit * 1e9:
+            loop_start = self.time_now()
             observation_msg = get_observation()
 
             if observation_msg is None:
@@ -272,8 +293,8 @@ class CableACT(Policy):
             move_robot(joint_motion_update=joint_motion_update)
             send_feedback("in progress...")
 
-            elapsed = time.time() - loop_start
-            time.sleep(max(0, 0.25 - elapsed))
+            elapsed = (self.time_now() - loop_start).nanoseconds / 1e9
+            self.sleep_for(max(0.0, 0.25 - elapsed))
 
         self.get_logger().info("CableACT.insert_cable() exiting...")
         return True
