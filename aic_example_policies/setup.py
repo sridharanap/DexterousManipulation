@@ -21,4 +21,10 @@ setup(
             "pytest",
         ],
     },
+    entry_points={
+        "console_scripts": [
+            "ik_cartesian_control = aic_example_policies.ros.ik_cartesian_control:main",
+            "compute_nic_point = aic_example_policies.ros.compute_nic_point:main",
+        ],
+    },
 )
