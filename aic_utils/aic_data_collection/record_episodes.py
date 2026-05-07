@@ -106,6 +106,8 @@ _ROSBAG2_PY_RECORD_SCRIPT = r"""
 import json
 import signal
 import sys
+import os
+import tempfile
 
 import rosbag2_py
 
@@ -113,13 +115,23 @@ uri = sys.argv[1]
 storage_id = sys.argv[2]
 topics = json.loads(sys.argv[3])
 
+uri = sys.argv[1]
+storage_id = sys.argv[2]
+topics = json.loads(sys.argv[3])
+
+MCAP_CONFIG_PATH = "aic_utils/aic_data_collection/rosbag_mcap_config.yaml"
+
 recorder = rosbag2_py.Recorder()
-storage_options = rosbag2_py.StorageOptions(uri=uri, storage_id=storage_id)
+
+storage_options = rosbag2_py.StorageOptions(
+    uri=uri, 
+    storage_id=storage_id,
+    storage_preset_profile="zstd_fast"
+)
 record_options = rosbag2_py.RecordOptions()
 record_options.use_sim_time = True
 record_options.topics = topics
 record_options.all_topics = False
-
 
 def _sigint_handler(_sig, _frame):
     try:
@@ -145,7 +157,6 @@ def rosbag2_py_record_cmd(
         storage_id,
         json.dumps(topics),
     ]
-
 
 class TrialEventMonitor:
     SCORE_RE = re.compile(
