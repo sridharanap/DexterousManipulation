@@ -117,9 +117,7 @@ class ComputeNicPoint(Node):
         raise RuntimeError("Timed out waiting for camera_info and detection")
 
     def lookup_transform(self, target_frame: str, source_frame: str):
-        self.get_logger().info(
-            f"Waiting for TF {target_frame} <- {source_frame}"
-        )
+        self.get_logger().info(f"Waiting for TF {target_frame} <- {source_frame}")
 
         future = self.buffer.wait_for_transform_async(
             target_frame,
@@ -158,16 +156,21 @@ class ComputeNicPoint(Node):
         cx = float(cam.k[2])
         cy = float(cam.k[5])
 
-        tf = self.lookup_transform(self.args.camera_frame, self.args.target_frame)
-        tx = float(tf.transform.translation.x)
-        ty = float(tf.transform.translation.y)
-        tz = float(tf.transform.translation.z)
+        tf_base_camera = self.lookup_transform(self.args.base_frame, self.args.camera_frame)
+        z_camera_base = float(tf_base_camera.transform.translation.z)
 
-        # This is the correct Option A depth in the camera optical frame
-        z = tz
+        z_port_base = float(self.args.port_height_base)
 
-        x = (det.u - cx) * z / fx
-        y = (det.v - cy) * z / fy
+        z_depth = z_camera_base - z_port_base
+
+        if z_depth <= 0.0:
+            raise RuntimeError(
+                f"Computed non-positive depth: z_camera_base={z_camera_base:.6f}, "
+                f"z_port_base={z_port_base:.6f}, z_depth={z_depth:.6f}"
+            )
+
+        x = (det.u - cx) * z_depth / fx
+        y = (det.v - cy) * z_depth / fy
 
         self.get_logger().info("=== Detection ===")
         self.get_logger().info(
@@ -179,15 +182,16 @@ class ComputeNicPoint(Node):
             f"fx={fx:.6f}, fy={fy:.6f}, cx={cx:.6f}, cy={cy:.6f}"
         )
 
-        self.get_logger().info("=== TF target in camera optical frame ===")
-        self.get_logger().info(
-            f"[tx={tx:.6f}, ty={ty:.6f}, tz={tz:.6f}]"
-        )
+        self.get_logger().info("=== Heights in base frame ===")
+        self.get_logger().info(f"z_camera_base = {z_camera_base:.6f}")
+        self.get_logger().info(f"z_port_base   = {z_port_base:.6f}")
+
+        self.get_logger().info("=== Camera-to-port depth ===")
+        self.get_logger().info(f"Z_depth = z_camera_base - z_port_base = {z_depth:.6f}")
 
         self.get_logger().info("=== Option A result ===")
-        self.get_logger().info(f"Z (camera-to-port depth) = {z:.6f}")
         self.get_logger().info(
-            f"Point in {self.args.camera_frame}: X={x:.6f}, Y={y:.6f}, Z={z:.6f}"
+            f"Point in {self.args.camera_frame}: X={x:.6f}, Y={y:.6f}, Z={z_depth:.6f}"
         )
 
         print("\nRESULT")
@@ -197,24 +201,24 @@ class ComputeNicPoint(Node):
         print(f"fy = {fy}")
         print(f"cx = {cx}")
         print(f"cy = {cy}")
-        print(f"Z = {z}")
-        print(f"Point in {self.args.camera_frame}: [{x}, {y}, {z}]")
+        print(f"z_camera_base = {z_camera_base}")
+        print(f"z_port_base = {z_port_base}")
+        print(f"Z_depth = {z_depth}")
+        print(f"Point in {self.args.camera_frame}: [{x}, {y}, {z_depth}]")
 
         return 0
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Compute NIC port 3D point using Option A from YOLO + camera_info + TF depth."
+        description="Compute NIC port 3D point using Option A from YOLO + camera_info + fixed port height."
     )
     parser.add_argument("--detections-topic", default="/yolo/detections")
     parser.add_argument("--camera-info-topic", default="/center_camera/camera_info")
+    parser.add_argument("--base-frame", default="base_link")
     parser.add_argument("--camera-frame", default="center_camera/optical")
-    parser.add_argument(
-        "--target-frame",
-        default="task_board/nic_card_mount_0/sfp_port_1_link_entrance",
-    )
     parser.add_argument("--class-name", default="nic_port")
+    parser.add_argument("--port-height-base", type=float, default=0.179)
     parser.add_argument("--timeout", type=float, default=20.0)
     return parser.parse_args()
 
