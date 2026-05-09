@@ -45,13 +45,13 @@ class GT_policy(Policy):
 
         self._dt = parent_node.declare_parameter("gt_policy_dt", 0.05).value # 20 Hz update rate
         self._raise_clearance_offset = parent_node.declare_parameter(
-            "gt_policy_raise_clearance_offset", 0.16
+            "gt_policy_raise_clearance_offset", 0.3
         ).value
         self._staging_offset = parent_node.declare_parameter(
             "gt_policy_staging_offset", 0.16
         ).value
         self._pre_insert_offset = parent_node.declare_parameter(
-            "gt_policy_pre_insert_offset", 0.035
+            "gt_policy_pre_insert_offset", 0.1
         ).value
         self._insert_stop_offset = parent_node.declare_parameter(
             "gt_policy_insert_stop_offset", -0.012
@@ -60,7 +60,7 @@ class GT_policy(Policy):
             "gt_policy_insert_step", 0.0005
         ).value
         self._xy_i_gain = parent_node.declare_parameter(
-            "gt_policy_xy_i_gain", 0.12
+            "gt_policy_xy_i_gain", 0.2
         ).value
         self._max_integrator_windup = parent_node.declare_parameter(
             "gt_policy_max_integrator_windup", 0.04
@@ -244,10 +244,10 @@ class GT_policy(Policy):
         tcp_pose = observation.controller_state.tcp_pose
 
         port_xy = np.array(
-            [port_transform.translation.x, port_transform.translation.y], dtype=float
+            [port_transform.translation.x, port_transform.translation.y], dtype=float # get port x-y coordinates
         )
         plug_xy = np.array(
-            [plug_transform.translation.x, plug_transform.translation.y], dtype=float
+            [plug_transform.translation.x, plug_transform.translation.y], dtype=float # get plug x-y coordinates
         )
         tcp_xy = np.array([tcp_pose.position.x, tcp_pose.position.y], dtype=float)
 
@@ -257,6 +257,7 @@ class GT_policy(Policy):
         if phase_name == "raise_clearance":
             target_xy = tcp_xy + xy_bias
             nominal_z_offset = self._raise_clearance_offset
+            # Does aic_controller state machine spit out the distance from tcp to the z=0.0 of the task board?
         elif phase_name == "staging":
             target_xy = port_xy + xy_bias
             nominal_z_offset = self._staging_offset
