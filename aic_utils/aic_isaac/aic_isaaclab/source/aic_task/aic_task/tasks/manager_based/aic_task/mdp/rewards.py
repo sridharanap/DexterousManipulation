@@ -329,6 +329,42 @@ def _get_port_poses(
     )
 
 
+def _tip_to_port_relative_pose(
+    env: ManagerBasedRLEnv,
+    asset_cfg: SceneEntityCfg,
+    port_prim_template: str = "/World/envs/env_{env_i}/nic_card/sfp_port_0_link",
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Return the tip pose expressed in the port frame."""
+    asset: Articulation = env.scene[asset_cfg.name]
+    body_id = asset_cfg.body_ids[0]
+    tip_pos_w = asset.data.body_pos_w[:, body_id]
+    tip_quat_w = asset.data.body_quat_w[:, body_id]
+    port_pos_w, port_quat_w = _get_port_poses(env, port_prim_template)
+    return subtract_frame_transforms(port_pos_w, port_quat_w, tip_pos_w, tip_quat_w)
+
+
+def tip_to_port_axis_error(
+    env: ManagerBasedRLEnv,
+    axis_index: int,
+    asset_cfg: SceneEntityCfg,
+    port_prim_template: str = "/World/envs/env_{env_i}/nic_card/sfp_port_0_link",
+) -> torch.Tensor:
+    """Absolute tip offset along a single port-frame axis."""
+    rel_pos, _ = _tip_to_port_relative_pose(env, asset_cfg, port_prim_template)
+    return torch.abs(rel_pos[:, axis_index])
+
+
+def tip_to_port_orientation_error(
+    env: ManagerBasedRLEnv,
+    asset_cfg: SceneEntityCfg,
+    port_prim_template: str = "/World/envs/env_{env_i}/nic_card/sfp_port_0_link",
+) -> torch.Tensor:
+    """Angular error (rad) between tip and port frames."""
+    _, rel_quat = _tip_to_port_relative_pose(env, asset_cfg, port_prim_template)
+    identity = torch.tensor([1.0, 0.0, 0.0, 0.0], device=env.device).repeat(env.num_envs, 1)
+    return quat_error_magnitude(rel_quat, identity)
+
+
 def tip_to_port_distance(
     env: ManagerBasedRLEnv,
     asset_cfg: SceneEntityCfg,

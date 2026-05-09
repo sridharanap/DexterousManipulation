@@ -633,8 +633,9 @@ class AICTaskEnvCfg(ManagerBasedRLEnvCfg):
         )
 
         # Command generator: end-effector body and pitch (wrist_3_link, EE along x)
-        self.commands.ee_pose.body_name = "wrist_3_link"
-        self.commands.ee_pose.ranges.pitch = (math.pi / 2, math.pi / 2)
+        if self.commands is not None:
+            self.commands.ee_pose.body_name = "wrist_3_link"
+            self.commands.ee_pose.ranges.pitch = (math.pi / 2, math.pi / 2)
 
         # Teleop device configuration
         self.teleop_devices = DevicesCfg(
@@ -1078,6 +1079,8 @@ class AICTaskCheatResiPEnvCfg(AICTaskEnvCfg):
     scene: AICTaskCheatResiPSceneCfg = AICTaskCheatResiPSceneCfg(num_envs=1, env_spacing=4.0)
     # Observations (includes base_action obs from the cheat term)
     observations: ResiPObservationsCfg = ResiPObservationsCfg()
+    # Commands not needed for cheat insertion tasks
+    commands: CommandsCfg | None = None
     # Rewards: tip-to-port body-link tracking (NOT kinematic objects)
     rewards: CheatResiPRewardsCfg = CheatResiPRewardsCfg()
     # Curriculum
