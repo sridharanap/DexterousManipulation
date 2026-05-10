@@ -46,7 +46,7 @@ class PhaseConfig:
     wrench_feedback_gains: list[float]
     outer_p_gain: list[float]
     outer_i_gain: list[float]
-    integral_velocity_limit: list[float]
+    # integral_velocity_limit: list[float]
     command_velocity_limit: list[float]
     position_tolerance_m: float
     orientation_tolerance_rad: float
@@ -81,8 +81,9 @@ class my_policy2(Policy):
       xi_cmd = xi_ref + Kp * e + xi_I
 
     where e is the 6D Cartesian position-orientation error expressed in the
-    base frame, and xi_I is an integral velocity contribution with simple
-    anti-windup by clamping and freezing saturated axes.
+    base frame, and xi_I is an integral velocity contribution with
+    conditional-integration anti-windup.
+
     """
 
     _DOFS = 6
@@ -150,7 +151,7 @@ class my_policy2(Policy):
                 wrench_feedback_gains=[0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
                 outer_p_gain=[1.5, 1.5, 1.2, 1.4, 1.4, 1.4],
                 outer_i_gain=[0.12, 0.12, 0.02, 0.0, 0.0, 0.0],
-                integral_velocity_limit=[0.03, 0.03, 0.02, 0.15, 0.15, 0.15],
+                # integral_velocity_limit=[0.03, 0.03, 0.02, 0.15, 0.15, 0.15],
                 command_velocity_limit=[0.25, 0.25, 0.25, 1.80, 1.80, 1.80],
                 position_tolerance_m=0.003,
                 orientation_tolerance_rad=0.03,
@@ -169,7 +170,7 @@ class my_policy2(Policy):
                 wrench_feedback_gains=[0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
                 outer_p_gain=[1.8, 1.8, 1.4, 1.6, 1.6, 1.6],
                 outer_i_gain=[0.15, 0.15, 0.03, 0.0, 0.0, 0.0],
-                integral_velocity_limit=[0.035, 0.035, 0.02, 0.15, 0.15, 0.15],
+                # integral_velocity_limit=[0.035, 0.035, 0.02, 0.15, 0.15, 0.15],
                 command_velocity_limit=[0.25, 0.25, 0.25, 1.80, 1.80, 1.80],
                 position_tolerance_m=0.002,
                 orientation_tolerance_rad=0.025,
@@ -188,7 +189,7 @@ class my_policy2(Policy):
                 wrench_feedback_gains=[0.15, 0.15, 0.05, 0.0, 0.0, 0.0],
                 outer_p_gain=[1.0, 1.0, 0.8, 1.0, 1.0, 1.0],
                 outer_i_gain=[0.08, 0.08, 0.02, 0.0, 0.0, 0.0],
-                integral_velocity_limit=[0.015, 0.015, 0.01, 0.08, 0.08, 0.08],
+                # integral_velocity_limit=[0.015, 0.015, 0.01, 0.08, 0.08, 0.08],
                 command_velocity_limit=[0.12, 0.12, 0.12, 0.60, 0.60, 0.60],
                 position_tolerance_m=0.002,
                 orientation_tolerance_rad=0.025,
@@ -240,11 +241,11 @@ class my_policy2(Policy):
                     f"my_policy2_{name}_outer_i_gain",
                     default.outer_i_gain,
                 ),
-                integral_velocity_limit=self._declare_six_vector(
-                    parent_node,
-                    f"my_policy2_{name}_integral_velocity_limit",
-                    default.integral_velocity_limit,
-                ),
+                # integral_velocity_limit=self._declare_six_vector(
+                #    parent_node,
+                #    f"my_policy2_{name}_integral_velocity_limit",
+                #    default.integral_velocity_limit,
+                #),
                 command_velocity_limit=self._declare_six_vector(
                     parent_node,
                     f"my_policy2_{name}_command_velocity_limit",
@@ -328,7 +329,7 @@ class my_policy2(Policy):
                     "wrench_feedback_gains": cfg.wrench_feedback_gains,
                     "outer_p_gain": cfg.outer_p_gain,
                     "outer_i_gain": cfg.outer_i_gain,
-                    "integral_velocity_limit": cfg.integral_velocity_limit,
+                    # "integral_velocity_limit": cfg.integral_velocity_limit,
                     "command_velocity_limit": cfg.command_velocity_limit,
                     "position_tolerance_m": cfg.position_tolerance_m,
                     "orientation_tolerance_rad": cfg.orientation_tolerance_rad,
@@ -845,17 +846,14 @@ class my_policy2(Policy):
                 jerk=np.zeros(self._DOFS, dtype=float),
                 phase_time=float("nan"),
             )
-            (
-                commanded_velocity,
+            (commanded_velocity,
                 integral_velocity,
                 pose_error,
-                saturated_axes,
-            ) = self._compute_tracking_command(
+                saturated_axes) = self._compute_tracking_command(
                 observation=observation,
                 reference=reference,
                 config=config,
-                integral_velocity=integral_velocity,
-            )
+                integral_velocity=integral_velocity)
 
             self._record_tracking_sample(
                 phase_name=phase_name,
@@ -870,6 +868,8 @@ class my_policy2(Policy):
             self._publish_velocity_target(move_robot, commanded_velocity, config)
 
             if self._is_converged(observation=observation, pose_error=pose_error, config=config):
+                # one instant is not enough, because the signal may briefly dip 
+                # inside the threshold and then leave again.
                 if hold_start_time is None:
                     hold_start_time = self.time_now()
                 hold_duration = self.time_now() - hold_start_time
@@ -891,36 +891,34 @@ class my_policy2(Policy):
         observation,
         reference: ReferenceSample,
         config: PhaseConfig,
-        integral_velocity: np.ndarray,
-    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        integral_velocity: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         measured_pose = observation.controller_state.tcp_pose
         pose_error = self._cartesian_pose_error(reference.pose, measured_pose)
 
-        candidate_integral = integral_velocity + (
-            np.array(config.outer_i_gain, dtype=float) * pose_error * self._dt
-        )
-        candidate_integral = np.clip(
-            candidate_integral,
-            -np.array(config.integral_velocity_limit, dtype=float),
-            np.array(config.integral_velocity_limit, dtype=float),
-        )
-
         proportional_term = np.array(config.outer_p_gain, dtype=float) * pose_error
-        unsaturated_command = reference.velocity + proportional_term + candidate_integral
+        integral_delta = np.array(config.outer_i_gain, dtype=float) * pose_error * self._dt
+
         command_limit = np.array(config.command_velocity_limit, dtype=float)
+
+        # Predict what would happen if we integrated on every axis.
+        predicted_integral = integral_velocity + integral_delta
+        predicted_command = reference.velocity + proportional_term + predicted_integral
+        predicted_saturated_command = np.clip(predicted_command, -command_limit, command_limit)
+        predicted_saturated_axes = (np.abs(predicted_command - predicted_saturated_command) > 1e-9)
+
+        # Conditional integration:
+        # - integrate if the axis is not saturated
+        # - also integrate if the error would help drive/unwind the command back out of saturation
+        integrate_mask = (~predicted_saturated_axes) | ((pose_error * predicted_command) <= 0.0)
+
+        updated_integral = integral_velocity.copy()
+        updated_integral[integrate_mask] += integral_delta[integrate_mask]
+
+        unsaturated_command = reference.velocity + proportional_term + updated_integral
         saturated_command = np.clip(unsaturated_command, -command_limit, command_limit)
         saturated_axes = np.abs(unsaturated_command - saturated_command) > 1e-9
 
-        # Simple anti-windup: freeze the integral contribution on saturated
-        # axes and recompute the command with the previous integral there.
-        if np.any(saturated_axes):
-            candidate_integral = candidate_integral.copy()
-            candidate_integral[saturated_axes] = integral_velocity[saturated_axes]
-            unsaturated_command = reference.velocity + proportional_term + candidate_integral
-            saturated_command = np.clip(unsaturated_command, -command_limit, command_limit)
-            saturated_axes = np.abs(unsaturated_command - saturated_command) > 1e-9
-
-        return saturated_command, candidate_integral, pose_error, saturated_axes
+        return saturated_command, updated_integral, pose_error, saturated_axes
 
     def _is_converged(
         self,
@@ -930,13 +928,13 @@ class my_policy2(Policy):
     ) -> bool:
         twist = observation.controller_state.tcp_velocity
         linear_speed = np.linalg.norm(
-            [twist.linear.x, twist.linear.y, twist.linear.z]
-        )
+            [twist.linear.x, twist.linear.y, twist.linear.z])
         angular_speed = np.linalg.norm(
-            [twist.angular.x, twist.angular.y, twist.angular.z]
-        )
+            [twist.angular.x, twist.angular.y, twist.angular.z])
         position_error = np.linalg.norm(pose_error[:3])
-        orientation_error = np.linalg.norm(pose_error[3:])
+        # orientation_error = np.linalg.norm(pose_error[3:])
+        orientation_error_sin_half = float(np.linalg.norm(pose_error[3:]))
+        orientation_error = 2.0 * math.asin(min(1.0, orientation_error_sin_half))
 
         return (
             position_error <= config.position_tolerance_m
@@ -959,6 +957,22 @@ class my_policy2(Policy):
                 f"Starting Ruckig phase '{phase_name}' with duration {duration:.3f}s"
             )
 
+    #def _cartesian_pose_error(self, desired_pose: Pose, measured_pose: Pose) -> np.ndarray:
+    #    position_error = np.array(
+    #        [
+    #            desired_pose.position.x - measured_pose.position.x,
+    #            desired_pose.position.y - measured_pose.position.y,
+    #            desired_pose.position.z - measured_pose.position.z,
+    #        ],
+    #        dtype=float,
+    #     )
+
+    #    q_desired = self._quat_from_pose(desired_pose)
+    #    q_measured = self._quat_from_pose(measured_pose)
+    #    q_error = self._quat_multiply(q_desired, self._quat_conjugate(q_measured))
+    #    orientation_error = np.array(self._quat_log_map(q_error), dtype=float)
+    #    return np.concatenate([position_error, orientation_error])
+
     def _cartesian_pose_error(self, desired_pose: Pose, measured_pose: Pose) -> np.ndarray:
         position_error = np.array(
             [
@@ -969,11 +983,21 @@ class my_policy2(Policy):
             dtype=float,
         )
 
-        q_desired = self._quat_from_pose(desired_pose)
-        q_measured = self._quat_from_pose(measured_pose)
-        q_error = self._quat_multiply(q_desired, self._quat_conjugate(q_measured))
-        orientation_error = np.array(self._quat_log_map(q_error), dtype=float)
+        q_desired = np.asarray(self._quat_normalize(self._quat_from_pose(desired_pose)), dtype=float)
+        q_measured = np.asarray(self._quat_normalize(self._quat_from_pose(measured_pose)), dtype=float)
+
+        # Keep both quaternions in the same hemisphere so the error follows the shortest rotation.
+        if float(np.dot(q_desired, q_measured)) < 0.0:
+            q_desired = -q_desired
+
+        qd0, qd = float(q_desired[0]), q_desired[1:]
+        q0, q = float(q_measured[0]), q_measured[1:]
+
+        # Robotics 1 Eq. (4.93), adapted to the desired-minus-measured convention:
+        # e_o = vec(Q_d * Q^*)
+        orientation_error = (q0 * qd) - (qd0 * q) + np.cross(q, qd)
         return np.concatenate([position_error, orientation_error])
+
 
     def _pose_from_ruckig(
         self, position: list[float], q_start: QuaternionTuple
