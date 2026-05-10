@@ -46,7 +46,7 @@ class PPORunnerCfg(RslRlOnPolicyRunnerCfg):
 @configclass
 class ResiPPPORunnerCfg(RslRlOnPolicyRunnerCfg):
     num_steps_per_env = 32
-    max_iterations = 6000
+    max_iterations = 2000
     save_interval = 50
     experiment_name = "aic_task_resip"
     empirical_normalization = True
@@ -90,3 +90,18 @@ class CheatResiPPPORunnerCfg(ResiPPPORunnerCfg):
 
     experiment_name = "aic_task_cheat_resip"
 
+
+@configclass
+class CheatResiPPPORunnerCfg(ResiPPPORunnerCfg):
+    """RSL-RL runner config for ResiP training with the cheat-insertion base policy.
+
+    Inherits all hyperparameters from ``ResiPPPORunnerCfg`` but uses a distinct
+    ``experiment_name`` so that training logs and checkpoints are kept separate
+    from the other runs.
+
+    Usage::
+
+        python source/DexterousManipulation/aic_utils/aic_isaac/aic_isaaclab/scripts/rsl_rl/train.py --task AIC-Task-Cheat-ResiP-Task-Space-v0 --num_envs 16
+    """
+
+    experiment_name = "aic_task_cheat_resip_task_space"

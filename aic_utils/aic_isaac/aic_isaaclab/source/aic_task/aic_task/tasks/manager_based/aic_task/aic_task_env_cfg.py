@@ -928,41 +928,16 @@ class CheatResiPRewardsCfg:
     )
 
     # -- Smoothness penalties --
-    action_rate = RewTerm(func=mdp.action_rate_l2, weight=-0.0001)
-    joint_vel = RewTerm(
-        func=mdp.joint_vel_l2,
-        weight=-0.0001,
-        params={"asset_cfg": SceneEntityCfg("robot")},
-    )
-    joint_acc = RewTerm(
-        func=mdp.joint_acc_l2,
-        weight=-1.0e-7,
-        params={"asset_cfg": SceneEntityCfg("robot")},
-    )
-    joint_jerk = RewTerm(
-        func=mdp.joint_jerk_l2,
-        weight=-1.0e-8,
-        params={"asset_cfg": SceneEntityCfg("robot")},
-    )
-    ee_acc = RewTerm(
-        func=mdp.body_lin_acc_l2,
-        weight=-1.0e-7,
-        params={"asset_cfg": SceneEntityCfg("robot", body_names="wrist_3_link")},
-    )
     ee_jerk = RewTerm(
         func=mdp.body_lin_jerk_l2,
-        weight=-1.0e-8,
+        weight=-1e-7,
         params={"asset_cfg": SceneEntityCfg("robot", body_names="wrist_3_link")},
     )
     # -- Safety penalties --
-    joint_pos_limits = RewTerm(
-        func=mdp.joint_pos_limits,
-        weight=-0.1,
-        params={"asset_cfg": SceneEntityCfg("robot")},
-    )
+
     ati_force_target = RewTerm(
         func=mdp.body_incoming_wrench_force_tanh,
-        weight=0.005,
+        weight=0.0005,
         params={
             "asset_cfg": SceneEntityCfg("robot", body_names="ati_tool_link"),
             "target_force": 2.0,
@@ -991,7 +966,7 @@ class CheatResiPRewardsCfg:
         },
     )
 
-    time_penalty = RewTerm(func=mdp.step_penalty, weight=-0.001)
+    time_penalty = RewTerm(func=mdp.step_penalty, weight=-0.08)
 
 
 @configclass
@@ -1001,18 +976,18 @@ class CurriculumCfg:
     # TODO: Add the curriculum terms properly, with correct step counts.
 
     # Wean off smoothness rewards over time
-    joint_jerk_weaning = CurrTerm(
-        func=mdp.modify_reward_weight,
-        params={"term_name": "joint_jerk", "weight": -1.0e-10, "num_steps": 50000},
-    )
+    # joint_jerk_weaning = CurrTerm(
+    #     func=mdp.modify_reward_weight,
+    #     params={"term_name": "joint_jerk", "weight": -1.0e-10, "num_steps": 50000},
+    # )
     ee_jerk_weaning = CurrTerm(
         func=mdp.modify_reward_weight,
         params={"term_name": "ee_jerk", "weight": -1.0e-10, "num_steps": 50000},
     )
-    ee_acc_weaning = CurrTerm(
-        func=mdp.modify_reward_weight,
-        params={"term_name": "ee_acc", "weight": -1.0e-9, "num_steps": 50000},
-    )
+    # ee_acc_weaning = CurrTerm(
+    #     func=mdp.modify_reward_weight,
+    #     params={"term_name": "ee_acc", "weight": -1.0e-9, "num_steps": 50000},
+    # )
 
     # Gradually introduce sharper close-range shaping after coarse alignment stabilizes.
     exp_distance_curriculum = CurrTerm(
@@ -1023,7 +998,12 @@ class CurriculumCfg:
     # Slowly ramp force-target shaping to reduce hovering behavior early in training.
     ati_force_curriculum = CurrTerm(
         func=mdp.modify_reward_weight,
-        params={"term_name": "ati_force_target", "weight": 0.12, "num_steps": 80000},
+        params={"term_name": "ati_force_target", "weight": 0.005, "num_steps": 100},
+    )
+    
+    time_penalty_curriculum = CurrTerm(
+        func=mdp.modify_reward_weight,
+        params={"term_name": "time_penalty", "weight": -0.008, "num_steps": 100},
     )
 
     # TODO: Add a partial-insertion success curriculum (XY aligned + relaxed Z)
@@ -1142,6 +1122,96 @@ class AICTaskCheatResiPEnvCfg(AICTaskEnvCfg):
 
         # Disable teleop devices — training is fully automated
         self.teleop_devices = DevicesCfg(devices={})
+
+
+@configclass
+class CheatResiPTaskSpaceRewardsCfg(CheatResiPRewardsCfg):
+    """Rewards for the ResiP pipeline (residual RL) with the cheat-insertion base policy.
+
+    Active rewards:
+    - tip_port_tracking_tanh: dense signal toward port
+    - tip_to_port_z_progress: rewards vertical descent (with XY alignment factor)
+    - Smoothness: action_rate, joint_vel, joint_acc, joint_jerk, ee_acc, ee_jerk
+    - Safety: joint_pos_limits, ati_force_target
+    - residual_magnitude_penalty: keeps PPO corrections small
+    - tip_port_success_bonus: sparse completion reward
+    - time_penalty: encourages faster insertion
+    """
+    
+    # -- Residual regularization -- increase penalty weight to match reward scale changes from task-space actions
+    residual_magnitude_penalty = RewTerm(
+        func=mdp.residual_action_l2,
+        weight=-0.2,
+        params={"action_name": "arm_action"},
+    )
+            
+
+class AICTaskCheatResiPTaskSpaceEnvCfg(AICTaskCheatResiPEnvCfg):
+    """Variant of the cheat ResiP env with task-space residual actions instead of joint-space.
+
+    This is an ablation to test whether learning in task space (instead of joint space)
+    makes the problem easier for PPO.  The residual action is a Cartesian offset on the
+    end-effector pose, converted to joint targets by a built-in IK solver inside the
+    environment step (instead of relying on an external policy server).
+
+    Note: this is NOT the same as using task-space observations with a joint-space action
+    — that would still require the policy to learn the IK mapping, which is quite complex.
+    """
+    
+    rewards: CheatResiPTaskSpaceRewardsCfg = CheatResiPTaskSpaceRewardsCfg()
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        
+        self.sim.physx.min_position_iteration_count = 64
+        self.sim.physx.min_velocity_iteration_count = 16
+        self.sim.physx.enable_ccd = True
+        
+        _joint_names = [
+            "shoulder_pan_joint",
+            "shoulder_lift_joint",
+            "elbow_joint",
+            "wrist_1_joint",
+            "wrist_2_joint",
+            "wrist_3_joint",
+        ]
+
+        self.actions.arm_action = mdp.CheatInsertionActionCfg(
+            asset_name="robot",
+            joint_names=_joint_names,
+            low_level_actions=DifferentialInverseKinematicsActionCfg(
+                asset_name="robot",
+                joint_names=_joint_names,
+                body_name="wrist_3_link",
+                controller=DifferentialIKControllerCfg(
+                    command_type="pose",
+                    use_relative_mode=False,
+                    ik_method="dls",
+                    ik_params={"lambda_val": 0.05},
+                ),
+                scale=1.0,
+            ),
+            tip_body_name="sfp_tip_link",
+            wrist_body_name="wrist_3_link",
+            port_prim_path="/World/envs/env_{env_i}/nic_card/sfp_port_0_link",
+            port_surface_offset=float(os.getenv("CHEAT_PORT_SURFACE_OFFSET", "0.0458")),
+            approach_height=float(os.getenv("CHEAT_APPROACH_HEIGHT", "0.05")),
+            approach_steps=int(os.getenv("CHEAT_APPROACH_STEPS", "200")),
+            approach_hold_steps=int(os.getenv("CHEAT_APPROACH_HOLD_STEPS", "50")),
+            insertion_depth=float(os.getenv("CHEAT_INSERTION_DEPTH", "-0.001")),
+            descent_step_size=float(os.getenv("CHEAT_DESCENT_STEP_SIZE", "0.0005")),
+            descent_max_z_error=float(os.getenv("CHEAT_DESCENT_MAX_Z_ERROR", "0.005")),
+            spiral_growth_rate=float(os.getenv("CHEAT_SPIRAL_GROWTH_RATE", "0.000015")),
+            spiral_max_radius=float(os.getenv("CHEAT_SPIRAL_MAX_RADIUS", "0.004")),
+            spiral_omega=float(os.getenv("CHEAT_SPIRAL_OMEGA", "0.2")),
+            alpha=0.1,
+            residual_clip=0.2,
+            base_weight=1.0,
+            residual_weight=float(os.getenv("RESIP_RESIDUAL_WEIGHT", "1.0")),
+            residual_in_task_space=True,
+            task_pos_clip=0.004,
+            task_rot_clip=0.2
+        )
 
 
 

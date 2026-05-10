@@ -45,3 +45,14 @@ gym.register(
 )
 
 
+gym.register(
+    id="AIC-Task-Cheat-ResiP-Task-Space-v0",
+    entry_point="aic_task.tasks.manager_based.aic_task.aic_task_env:AICManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.aic_task_env_cfg:AICTaskCheatResiPTaskSpaceEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:CheatResiPPPORunnerCfg",
+    },
+)
+
+

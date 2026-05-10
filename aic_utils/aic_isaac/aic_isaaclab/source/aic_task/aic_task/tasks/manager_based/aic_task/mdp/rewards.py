@@ -261,7 +261,19 @@ def residual_action_l2(env: ManagerBasedRLEnv, action_name: str) -> torch.Tensor
     residual = getattr(term, "residual_actions", None)
     if residual is None:
         return torch.zeros(env.num_envs, device=env.device)
-    return torch.sum(torch.square(residual), dim=-1)
+
+    # Joint-space residuals: standard L2 on the residual vector.
+    if residual.shape[-1] != 7:
+        return torch.sum(torch.square(residual), dim=-1)
+
+    # Task-space residuals: [dx, dy, dz, dqw, dqx, dqy, dqz].
+    # Penalize position deltas directly and quaternion delta via angular error
+    # w.r.t. identity, so "no rotation residual" gets zero penalty.
+    pos_penalty = torch.sum(torch.square(residual[:, 0:3]), dim=-1)
+    identity = torch.tensor([1.0, 0.0, 0.0, 0.0], device=env.device).repeat(env.num_envs, 1)
+    rot_error = quat_error_magnitude(residual[:, 3:7], identity)
+    rot_penalty = torch.square(rot_error)
+    return pos_penalty + rot_penalty
 
 
 def insertion_contact_force_tanh(

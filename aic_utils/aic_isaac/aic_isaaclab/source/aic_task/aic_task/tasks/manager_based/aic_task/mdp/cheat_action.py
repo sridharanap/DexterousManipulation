@@ -12,11 +12,11 @@ the ResiP framework.
 
 Design contract
 ---------------
-* ``action_dim``    – equal to the number of controlled joints (6 for UR5e arm).
+* ``action_dim``    – number of controlled joints for joint-space residuals,
+  or 7 for task-space residuals (dx, dy, dz, dqw, dqx, dqy, dqz).
 * ``raw_actions``   – the residual delta provided by PPO (passed through).
 * ``processed_actions`` / ``base_actions`` – the cheat joint targets produced by
-  the IK solver built into the low-level action term.  PPO residuals are *fused*
-  on top of these (as in ``ResiPActResidualAction``).
+    the IK solver built into the low-level action term.
 
 Phase finite-state machine (per environment)
 --------------------------------------------
@@ -94,11 +94,13 @@ class CheatInsertionAction(ActionTerm):
     The term drives the UR5e end-effector through three phases (approach →
     spiral descent → settle) using the same geometry as
     ``scripts/cheat_insertion.py``.  The resulting *joint targets* (from an
-    internal DifferentialIK low-level term) are exposed as ``base_actions``
-    so that a downstream residual PPO can fuse corrections on top of them.
+    internal DifferentialIK low-level term) are exposed as ``base_actions``.
+    In task-space residual mode, ``base_actions`` reflects the IK result after
+    applying the task-space delta.
 
     PPO's raw actions are accepted but only added *after* clamping to the
-    ``residual_clip`` window, exactly as in ``ResiPActResidualAction``.
+    residual window. For task-space residuals, the delta is applied directly
+    to the IK pose target before running the low-level IK.
     """
 
     cfg: CheatInsertionActionCfg
@@ -114,12 +116,17 @@ class CheatInsertionAction(ActionTerm):
         if self._num_joints == self.robot.num_joints:
             self._joint_ids = slice(None)
 
+        if cfg.residual_in_task_space and cfg.student_passthrough:
+            raise ValueError("task-space residuals are not compatible with student_passthrough")
+
+        self._action_dim = 7 if cfg.residual_in_task_space else self._num_joints
+
         # Buffers
         N = self.num_envs
         D = self.device
-        self._raw_actions = torch.zeros(N, self._num_joints, device=D)
+        self._raw_actions = torch.zeros(N, self._action_dim, device=D)
         self._base_actions = torch.zeros(N, self._num_joints, device=D)
-        self._residual_actions = torch.zeros(N, self._num_joints, device=D)
+        self._residual_actions = torch.zeros(N, self._action_dim, device=D)
         self._fused_actions = torch.zeros(N, self._num_joints, device=D)
 
         self._joint_min = self.robot.data.soft_joint_pos_limits[:, self._joint_ids, 0].clone()
@@ -151,7 +158,7 @@ class CheatInsertionAction(ActionTerm):
 
     @property
     def action_dim(self) -> int:
-        return self._num_joints
+        return self._action_dim
 
     @property
     def raw_actions(self) -> torch.Tensor:
@@ -185,16 +192,55 @@ class CheatInsertionAction(ActionTerm):
         self._fused_actions[env_ids] = 0.0
         self._raw_actions[env_ids] = 0.0
 
+        # For task-space residuals, set quaternion to identity instead of zero
+        if self.cfg.residual_in_task_space:
+            self._residual_actions[env_ids, 3:7] = torch.tensor([1.0, 0.0, 0.0, 0.0], device=self.device)
+
         self._ik_term.reset(env_ids)
 
     # --------------------------------------------------- process_actions --
 
     def process_actions(self, actions: torch.Tensor):
-        """Accept residual deltas from PPO."""
+        """Accept actions from policy."""
         self._raw_actions[:] = actions
-        self._residual_actions[:] = torch.clamp(
-            actions, -self.cfg.residual_clip, self.cfg.residual_clip
-        )
+        if self.cfg.residual_in_task_space:
+            if not self.cfg.student_passthrough:
+                # Task-space mode: 3D position delta + 4D quaternion delta
+                pos = torch.clamp(actions[:, 0:3], -self.cfg.task_pos_clip, self.cfg.task_pos_clip)
+
+                # Quaternion residual: normalize then clip rotation magnitude via axis-angle
+                quat_raw = actions[:, 3:7]
+                quat_norm = math_utils.normalize(quat_raw)
+
+                # Convert to axis-angle vector (axis * angle)
+                axis_angle = math_utils.axis_angle_from_quat(quat_norm)
+                angles = torch.linalg.norm(axis_angle, dim=-1)
+
+                # Clip angles to max allowed rotation
+                clipped_angles = angles.clamp(max=self.cfg.task_rot_clip)
+
+                # Compute axes safely (avoid div-by-zero)
+                axis = torch.zeros_like(axis_angle)
+                nonzero = angles > 1e-8
+                if nonzero.any():
+                    axis[nonzero] = axis_angle[nonzero] / angles[nonzero].unsqueeze(-1)
+
+                # Reconstruct quaternion from clipped axis-angle
+                quat_delta = math_utils.quat_from_angle_axis(clipped_angles, axis)
+
+                self._residual_actions[:, 0:3] = pos
+                self._residual_actions[:, 3:7] = quat_delta
+            else:
+                self._residual_actions[:] = actions
+        elif not self.cfg.student_passthrough:
+            # Residual mode: clip PPO actions to the residual window
+            self._residual_actions[:] = torch.clamp(
+                actions, -self.cfg.residual_clip, self.cfg.residual_clip
+            )
+        else:
+            # Passthrough mode: student outputs absolute joint positions
+            # We store them in residual_actions too for consistency, but without clipping
+            self._residual_actions[:] = actions
 
     # ---------------------------------------------------- apply_actions --
 
@@ -219,7 +265,15 @@ class CheatInsertionAction(ActionTerm):
             self._init_geometry(ids)
 
         # Compute per-env IK target and step
-        ik_action = self._compute_ik_targets()  # (N, 7)
+        ik_action_base = self._compute_ik_targets()  # (N, 7)
+        if self.cfg.residual_in_task_space:
+            # Task-space residuals are corrections on top of the absolute IK pose.
+            # The absolute base pose is left unchanged; only the residual is weighted.
+            ik_action = self._apply_task_space_residual(
+                ik_action_base, self.cfg.residual_weight * self.cfg.alpha
+            )
+        else:
+            ik_action = ik_action_base
 
         # Run the IK term to compute and apply joint position targets to the robot.
         # The DifferentialInverseKinematicsAction.apply_actions() calls
@@ -234,12 +288,18 @@ class CheatInsertionAction(ActionTerm):
         ik_joint_ids = getattr(self._ik_term, "_joint_ids", slice(None))
         self._base_actions[:] = self.robot.data.joint_pos_target[:, ik_joint_ids]
 
-        # ResiP fusion: combine base IK target with PPO residual correction
-        fused = (
-            self.cfg.base_weight * self._base_actions
-            + self.cfg.residual_weight * self.cfg.alpha * self._residual_actions
-        )
-        self._fused_actions[:] = torch.clamp(fused, self._joint_min, self._joint_max)
+        if self.cfg.residual_in_task_space:
+            self._fused_actions[:] = torch.clamp(self._base_actions, self._joint_min, self._joint_max)
+        elif self.cfg.student_passthrough:
+            # Student outputs absolute joint targets — apply directly
+            self._fused_actions[:] = torch.clamp(self._raw_actions, self._joint_min, self._joint_max)
+        else:
+            # ResiP fusion: combine base IK target with PPO residual correction
+            fused = (
+                self.cfg.base_weight * self._base_actions
+                + self.cfg.residual_weight * self.cfg.alpha * self._residual_actions
+            )
+            self._fused_actions[:] = torch.clamp(fused, self._joint_min, self._joint_max)
 
         # CRITICAL: Overwrite the joint position targets that the IK term set.
         # Without this, the residual correction has zero effect on the robot.
@@ -441,6 +501,34 @@ class CheatInsertionAction(ActionTerm):
         )
         return _make_ik_action(wrist_pos_target, wrist_quat_target, N, self.device)
 
+    def _apply_task_space_residual(self, ik_action: torch.Tensor, residual_weight: float = 1.0) -> torch.Tensor:
+        """Apply a task-space residual (pos residual + quat residual) to the IK target.
+        
+        The residual quaternion is applied as a right-multiplicative correction in the 
+        end-effector frame: quat_new = quat_base * (identity slerp toward quat_residual by weight).
+        This makes small residuals correspond to local end-effector frame perturbations.
+        
+        Args:
+            ik_action: Base IK action (N, 7) with [pos (3), quat (4)]
+            residual_weight: Weight to scale the residual (default 1.0, range [0, 1])
+        """
+        pos = ik_action[:, 0:3]
+        quat = ik_action[:, 3:7]
+        # Scale position residual by weight
+        residual_pos = residual_weight * self._residual_actions[:, 0:3]
+        
+        # For quaternion, interpolate from identity to residual by weight factor
+        # This ensures that weight=0 → identity rotation, weight=1 → full residual rotation
+        residual_quat = self._residual_actions[:, 3:7]
+        identity_quat = torch.tensor([1.0, 0.0, 0.0, 0.0], device=residual_quat.device, dtype=residual_quat.dtype)
+        # Slerp between identity and residual: (1-t)*identity + t*residual, normalized
+        weighted_quat = (1.0 - residual_weight) * identity_quat + residual_weight * residual_quat
+        weighted_quat = math_utils.normalize(weighted_quat)
+        
+        # Right-multiply: apply the weighted rotation residual in the end-effector frame
+        quat_corrected = math_utils.quat_mul(quat, weighted_quat)
+        return torch.cat([pos + residual_pos, quat_corrected], dim=-1)
+
     def __del__(self):
         pass
 
@@ -503,6 +591,11 @@ class CheatInsertionActionCfg(ActionTermCfg):
     spiral_omega: float = 0.2
     """Angular velocity for the spiral search (rad/step)."""
 
+    student_passthrough: bool = False
+    """If True, ignore fusion and apply policy actions directly as absolute joint targets.
+    IK still runs and populates base_actions for the teacher.
+    """
+
     # ---- ResiP fusion ----
     alpha: float = 0.1
     residual_clip: float = 0.2
@@ -510,3 +603,11 @@ class CheatInsertionActionCfg(ActionTermCfg):
     """Weight applied to the cheat base-policy output."""
     residual_weight: float = 0.0
     """Weight for the PPO residual correction (0 = debug cheat only)."""
+
+    # ---- task-space residuals ----
+    residual_in_task_space: bool = False
+    """If True, PPO residuals are 7D task-space deltas (dx, dy, dz, dqw, dqx, dqy, dqz)."""
+    task_pos_clip: float = 0.01
+    """Clip for task-space position residuals (m)."""
+    task_rot_clip: float = 0.2
+    """Maximum rotation (rad) for task-space quaternion residuals (clipped via axis-angle)."""
