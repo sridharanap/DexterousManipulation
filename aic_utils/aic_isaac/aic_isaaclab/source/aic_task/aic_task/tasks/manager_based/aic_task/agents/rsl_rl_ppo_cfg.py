@@ -92,8 +92,8 @@ class CheatResiPPPORunnerCfg(ResiPPPORunnerCfg):
 
 
 @configclass
-class CheatResiPPPORunnerCfg(ResiPPPORunnerCfg):
-    """RSL-RL runner config for ResiP training with the cheat-insertion base policy.
+class CheatResiPTaskSpacePPORunnerCfg(ResiPPPORunnerCfg):
+    """RSL-RL runner config for ResiP training with the cheat-insertion base policy with task space residuals.
 
     Inherits all hyperparameters from ``ResiPPPORunnerCfg`` but uses a distinct
     ``experiment_name`` so that training logs and checkpoints are kept separate
