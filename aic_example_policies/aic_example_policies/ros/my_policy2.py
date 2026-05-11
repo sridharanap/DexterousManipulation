@@ -143,60 +143,60 @@ class my_policy2(Policy):
         defaults = {
             "clearance": PhaseConfig(
                 offset_from_port_z=0.30,
-                max_velocity=[0.20, 0.20, 0.20, 1.50, 1.50, 1.50],
-                max_acceleration=[0.01, 0.01, 0.01, 0.10, 0.10, 0.10],
+                max_velocity=[0.22, 0.22, 0.22, 1.80, 1.80, 1.80], # m/s for translation, rad/s for rotation
+                max_acceleration=[0.05, 0.05, 0.05, 0.30, 0.30, 0.30],
                 max_jerk=[0.10, 0.10, 0.10, 0.50, 0.50, 0.50],
-                stiffness=[120.0, 120.0, 120.0, 100.0, 100.0, 100.0],
-                damping=[20.0, 20.0, 20.0, 14.0, 14.0, 14.0],
-                wrench_feedback_gains=[0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-                outer_p_gain=[1.5, 1.5, 1.2, 1.4, 1.4, 1.4],
-                outer_i_gain=[0.12, 0.12, 0.02, 0.0, 0.0, 0.0],
+                stiffness=[150.0, 150.0, 150.0, 150.0, 150.0, 150.0],
+                damping=[20.0, 20.0, 20.0, 20.0, 20.0, 20.0],
+                wrench_feedback_gains=[0.5, 0.5, 0.5, 0.0, 0.0, 0.0],
+                outer_p_gain=[2.0, 2.0, 2.0, 2.0, 2.0, 2.0],
+                outer_i_gain=[0.08, 0.08, 0.5, 0.08, 0.08, 0.08],
                 # integral_velocity_limit=[0.03, 0.03, 0.02, 0.15, 0.15, 0.15],
-                command_velocity_limit=[0.25, 0.25, 0.25, 1.80, 1.80, 1.80],
+                command_velocity_limit=[0.22, 0.22, 0.22, 1.80, 1.80, 1.80],
                 position_tolerance_m=0.003,
                 orientation_tolerance_rad=0.03,
                 linear_speed_tolerance=0.01,
                 angular_speed_tolerance=0.08,
                 convergence_hold_time_sec=0.20,
-                convergence_timeout_sec=4.0,
+                convergence_timeout_sec=3.0,
             ),
             "staging": PhaseConfig(
                 offset_from_port_z=0.10,
-                max_velocity=[0.20, 0.20, 0.20, 1.50, 1.50, 1.50],
+                max_velocity=[0.22, 0.22, 0.22, 1.80, 1.80, 1.80],
                 max_acceleration=[0.05, 0.05, 0.05, 0.30, 0.30, 0.30],
                 max_jerk=[0.10, 0.10, 0.10, 0.50, 0.50, 0.50],
-                stiffness=[120.0, 120.0, 120.0, 100.0, 100.0, 100.0],
-                damping=[40.0, 40.0, 40.0, 20.0, 20.0, 20.0],
-                wrench_feedback_gains=[0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-                outer_p_gain=[1.8, 1.8, 1.4, 1.6, 1.6, 1.6],
-                outer_i_gain=[0.15, 0.15, 0.03, 0.0, 0.0, 0.0],
+                stiffness=[150.0, 150.0, 150.0, 150.0, 150.0, 150.0],
+                damping=[20.0, 20.0, 20.0, 20.0, 20.0, 20.0],
+                wrench_feedback_gains=[0.5, 0.5, 0.5, 0.0, 0.0, 0.0],
+                outer_p_gain=[2.0, 2.0, 2.0, 2.0, 2.0, 2.0],
+                outer_i_gain=[0.08, 0.08, 0.5, 0.08, 0.08, 0.08],
                 # integral_velocity_limit=[0.035, 0.035, 0.02, 0.15, 0.15, 0.15],
-                command_velocity_limit=[0.25, 0.25, 0.25, 1.80, 1.80, 1.80],
+                command_velocity_limit=[0.22, 0.22, 0.22, 1.80, 1.80, 1.80],
+                position_tolerance_m=0.003,
+                orientation_tolerance_rad=0.03,
+                linear_speed_tolerance=0.01,
+                angular_speed_tolerance=0.08,
+                convergence_hold_time_sec=0.25,
+                convergence_timeout_sec=3.0,
+            ),
+            "insertion": PhaseConfig(
+                offset_from_port_z=-0.015,
+                max_velocity=[0.15, 0.15, 0.15, 1.00, 1.00, 1.00],
+                max_acceleration=[0.03, 0.03, 0.03, 0.2, 0.2, 0.2],
+                max_jerk=[0.10, 0.10, 0.10, 0.50, 0.50, 0.50],
+                stiffness=[110.0, 110.0, 110.0, 110.0, 110.0, 110.0],
+                damping=[50.0, 50.0, 50.0, 30.0, 30.0, 30.0],
+                wrench_feedback_gains=[0.5, 0.5, 0.5, 0.0, 0.0, 0.0],
+                outer_p_gain=[2.0, 2.0, 2.0, 2.0, 2.0, 2.0],
+                outer_i_gain=[0.08, 0.08, 0.08, 0.0, 0.0, 0.0],
+                # integral_velocity_limit=[0.015, 0.015, 0.01, 0.08, 0.08, 0.08],
+                command_velocity_limit=[0.15, 0.15, 0.15, 1.00, 1.00, 1.00],
                 position_tolerance_m=0.002,
                 orientation_tolerance_rad=0.025,
                 linear_speed_tolerance=0.01,
                 angular_speed_tolerance=0.08,
-                convergence_hold_time_sec=0.25,
-                convergence_timeout_sec=5.0,
-            ),
-            "insertion": PhaseConfig(
-                offset_from_port_z=-0.012,
-                max_velocity=[0.10, 0.10, 0.10, 0.50, 0.50, 0.50],
-                max_acceleration=[0.05, 0.05, 0.05, 0.10, 0.10, 0.10],
-                max_jerk=[0.10, 0.10, 0.10, 0.50, 0.50, 0.50],
-                stiffness=[100.0, 100.0, 35.0, 55.0, 55.0, 55.0],
-                damping=[30.0, 30.0, 40.0, 10.0, 10.0, 10.0],
-                wrench_feedback_gains=[0.15, 0.15, 0.05, 0.0, 0.0, 0.0],
-                outer_p_gain=[1.0, 1.0, 0.8, 1.0, 1.0, 1.0],
-                outer_i_gain=[0.08, 0.08, 0.02, 0.0, 0.0, 0.0],
-                # integral_velocity_limit=[0.015, 0.015, 0.01, 0.08, 0.08, 0.08],
-                command_velocity_limit=[0.12, 0.12, 0.12, 0.60, 0.60, 0.60],
-                position_tolerance_m=0.002,
-                orientation_tolerance_rad=0.025,
-                linear_speed_tolerance=0.008,
-                angular_speed_tolerance=0.06,
                 convergence_hold_time_sec=0.30,
-                convergence_timeout_sec=5.0,
+                convergence_timeout_sec=4.0,
             ),
         }
 
@@ -591,7 +591,7 @@ class my_policy2(Policy):
         target_z = (
             port_transform.translation.z
             + config.offset_from_port_z
-            - plug_tip_to_tcp_z   ##################################
+            + plug_tip_to_tcp_z   ##################################
         )
 
         q_goal = self._aligned_tcp_orientation(
@@ -712,7 +712,7 @@ class my_policy2(Policy):
         velocity[:3] = np.array(out.new_velocity[:3], dtype=float)
         
         r = np.array(out.new_position[3:6], dtype=float)
-        r_dot = np.array(out.new_veocity[3:6], dtype=float)
+        r_dot = np.array(out.new_velocity[3:6], dtype=float)
         velocity[3:] = self._rotation_vector_rate_to_angular_velocity(r, r_dot)
 
         acceleration = np.array(out.new_acceleration, dtype=float)
