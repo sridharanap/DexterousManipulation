@@ -1,0 +1,315 @@
+{
+  "camera_matrix": [
+    [
+      1810.5263157894738,
+      0.0,
+      755.0
+    ],
+    [
+      0.0,
+      1810.5263157894738,
+      665.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "input_video": "/home/dbz/Downloads/visp/aic/aic.webm",
+  "model": "/home/dbz/Downloads/visp/obj/task.obj",
+  "output_video": "/home/dbz/Downloads/visp/aic/aic_cad_match.mp4",
+  "overlay_start_frame": 181,
+  "reference_frame": 232,
+  "reference_metrics": {
+    "edge_score": 16.75066375732422,
+    "homography_error": 0.9188620820043135,
+    "magenta_error": 0.9309146235658416
+  },
+  "thresholds": {
+    "max_edge_score": 35.0,
+    "max_homography_error": 8.0,
+    "max_magenta_error": 8.0
+  },
+  "summary": {
+    "accepted_frames": 471,
+    "raw_frames": 181,
+    "reused_frames": 41,
+    "total_frames": 698
+  },
+  "rejected_frames": [
+    {
+      "frame": 193,
+      "reason": "Detected 13 magenta contour points with epsilon ratio 0.003, but expected 12",
+      "metrics": null
+    },
+    {
+      "frame": 194,
+      "reason": "thresholds",
+      "metrics": {
+        "edge_score": 26.90715789794922,
+        "homography_error": 40.01505324752579,
+        "magenta_error": 42.29390889075421
+      }
+    },
+    {
+      "frame": 195,
+      "reason": "Detected 13 magenta contour points with epsilon ratio 0.003, but expected 12",
+      "metrics": null
+    },
+    {
+      "frame": 219,
+      "reason": "thresholds",
+      "metrics": {
+        "edge_score": 31.59922218322754,
+        "homography_error": 49.98304465476849,
+        "magenta_error": 55.292380946494376
+      }
+    },
+    {
+      "frame": 220,
+      "reason": "thresholds",
+      "metrics": {
+        "edge_score": 31.601892471313477,
+        "homography_error": 49.98304465476849,
+        "magenta_error": 55.29238064184014
+      }
+    },
+    {
+      "frame": 243,
+      "reason": "thresholds",
+      "metrics": {
+        "edge_score": 36.340938568115234,
+        "homography_error": 48.44991123309402,
+        "magenta_error": 53.11212972603145
+      }
+    },
+    {
+      "frame": 244,
+      "reason": "thresholds",
+      "metrics": {
+        "edge_score": 36.3411979675293,
+        "homography_error": 48.44991123309402,
+        "magenta_error": 53.1121296143954
+      }
+    },
+    {
+      "frame": 248,
+      "reason": "Detected 13 magenta contour points with epsilon ratio 0.003, but expected 12",
+      "metrics": null
+    },
+    {
+      "frame": 249,
+      "reason": "thresholds",
+      "metrics": {
+        "edge_score": 36.50469207763672,
+        "homography_error": 48.952084310540215,
+        "magenta_error": 53.845605464688134
+      }
+    },
+    {
+      "frame": 250,
+      "reason": "thresholds",
+      "metrics": {
+        "edge_score": 36.5049934387207,
+        "homography_error": 48.952084310540215,
+        "magenta_error": 53.84560534491275
+      }
+    },
+    {
+      "frame": 251,
+      "reason": "thresholds",
+      "metrics": {
+        "edge_score": 35.34775924682617,
+        "homography_error": 48.3610853036645,
+        "magenta_error": 52.86286175162744
+      }
+    },
+    {
+      "frame": 300,
+      "reason": "Could not detect the magenta region in the image",
+      "metrics": null
+    },
+    {
+      "frame": 302,
+      "reason": "Could not detect the magenta region in the image",
+      "metrics": null
+    },
+    {
+      "frame": 305,
+      "reason": "Could not detect the magenta region in the image",
+      "metrics": null
+    },
+    {
+      "frame": 308,
+      "reason": "Could not detect the magenta region in the image",
+      "metrics": null
+    },
+    {
+      "frame": 321,
+      "reason": "Could not detect the magenta region in the image",
+      "metrics": null
+    },
+    {
+      "frame": 336,
+      "reason": "Could not detect the magenta region in the image",
+      "metrics": null
+    },
+    {
+      "frame": 337,
+      "reason": "thresholds",
+      "metrics": {
+        "edge_score": 31.03337287902832,
+        "homography_error": 33.415692883336504,
+        "magenta_error": 34.68496895622866
+      }
+    },
+    {
+      "frame": 339,
+      "reason": "Could not detect the magenta region in the image",
+      "metrics": null
+    },
+    {
+      "frame": 342,
+      "reason": "Could not detect the magenta region in the image",
+      "metrics": null
+    },
+    {
+      "frame": 344,
+      "reason": "Detected 13 magenta contour points with epsilon ratio 0.005, but expected 12",
+      "metrics": null
+    },
+    {
+      "frame": 374,
+      "reason": "Detected 13 magenta contour points with epsilon ratio 0.003, but expected 12",
+      "metrics": null
+    },
+    {
+      "frame": 417,
+      "reason": "thresholds",
+      "metrics": {
+        "edge_score": 28.301597595214844,
+        "homography_error": 29.389679795882156,
+        "magenta_error": 29.680857965995134
+      }
+    },
+    {
+      "frame": 418,
+      "reason": "thresholds",
+      "metrics": {
+        "edge_score": 28.234376907348633,
+        "homography_error": 29.389679795882156,
+        "magenta_error": 29.680858017053353
+      }
+    },
+    {
+      "frame": 433,
+      "reason": "thresholds",
+      "metrics": {
+        "edge_score": 29.54782485961914,
+        "homography_error": 30.80828124240273,
+        "magenta_error": 31.788339977627427
+      }
+    },
+    {
+      "frame": 434,
+      "reason": "thresholds",
+      "metrics": {
+        "edge_score": 29.5393009185791,
+        "homography_error": 30.80828124240273,
+        "magenta_error": 31.788340127128503
+      }
+    },
+    {
+      "frame": 435,
+      "reason": "thresholds",
+      "metrics": {
+        "edge_score": 29.26554298400879,
+        "homography_error": 32.919692289559684,
+        "magenta_error": 34.448682813882165
+      }
+    },
+    {
+      "frame": 452,
+      "reason": "thresholds",
+      "metrics": {
+        "edge_score": 30.373430252075195,
+        "homography_error": 33.92261965566824,
+        "magenta_error": 36.17248099081278
+      }
+    },
+    {
+      "frame": 453,
+      "reason": "Could not detect the magenta region in the image",
+      "metrics": null
+    },
+    {
+      "frame": 455,
+      "reason": "Could not detect the magenta region in the image",
+      "metrics": null
+    },
+    {
+      "frame": 456,
+      "reason": "Detected 13 magenta contour points with epsilon ratio 0.003, but expected 12",
+      "metrics": null
+    },
+    {
+      "frame": 458,
+      "reason": "Could not detect the magenta region in the image",
+      "metrics": null
+    },
+    {
+      "frame": 502,
+      "reason": "Detected 13 magenta contour points with epsilon ratio 0.003, but expected 12",
+      "metrics": null
+    },
+    {
+      "frame": 503,
+      "reason": "Detected 13 magenta contour points with epsilon ratio 0.003, but expected 12",
+      "metrics": null
+    },
+    {
+      "frame": 543,
+      "reason": "Detected 13 magenta contour points with epsilon ratio 0.003, but expected 12",
+      "metrics": null
+    },
+    {
+      "frame": 551,
+      "reason": "thresholds",
+      "metrics": {
+        "edge_score": 30.920602798461914,
+        "homography_error": 36.22119865310891,
+        "magenta_error": 38.92116936602907
+      }
+    },
+    {
+      "frame": 575,
+      "reason": "Detected 13 magenta contour points with epsilon ratio 0.003, but expected 12",
+      "metrics": null
+    },
+    {
+      "frame": 578,
+      "reason": "thresholds",
+      "metrics": {
+        "edge_score": 30.391786575317383,
+        "homography_error": 33.084307330917525,
+        "magenta_error": 35.0152894014528
+      }
+    },
+    {
+      "frame": 585,
+      "reason": "Detected 13 magenta contour points with epsilon ratio 0.003, but expected 12",
+      "metrics": null
+    },
+    {
+      "frame": 618,
+      "reason": "Detected 13 magenta contour points with epsilon ratio 0.003, but expected 12",
+      "metrics": null
+    },
+    {
+      "frame": 652,
+      "reason": "Detected 13 magenta contour points with epsilon ratio 0.003, but expected 12",
+      "metrics": null
+    }
+  ]
+}

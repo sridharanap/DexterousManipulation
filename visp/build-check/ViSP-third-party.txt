@@ -1,0 +1,211 @@
+
+==========================================================
+General configuration information for ViSP 3.7.1
+
+  Version control:               v3.7.0-263-gdb55dcbcd
+
+  Platform:
+    Timestamp:                   2026-05-12T08:37:18Z
+    Host:                        Linux 6.17.0-20-generic x86_64
+    CMake:                       3.28.3
+    CMake generator:             Unix Makefiles
+    CMake build tool:            /usr/bin/gmake
+    Configuration:               Release
+
+  System information:
+    Number of CPU logical cores: 16
+    Number of CPU physical cores: 12
+    Total physical memory (in MiB): 15624
+    OS name:                     Linux
+    OS release:                  6.17.0-20-generic
+    OS version:                  #20~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Mar 19 01:28:37 UTC 2
+    OS platform:                 x86_64
+    CPU name:                    Unknown P6 family
+    CPU description:             12 core 13th Gen Intel(R) Core(TM) i5-13500H
+    Is the CPU 64-bit?           yes
+    Does the CPU have FPU?       yes
+    CPU optimization:            SSE2 SSE3 SSSE3
+    CPU endianness:              little-endian
+
+  C/C++:
+    Built as dynamic libs?:      yes
+    C++ Compiler:                /usr/bin/c++  (ver 13.3.0)
+    C++ flags (Release):         -Wall -Wextra -fopenmp -std=c++17 -fvisibility=hidden -fvisibility-inlines-hidden -msse2 -msse3 -mssse3 -fPIC -O3 -DNDEBUG
+    C++ flags (Debug):           -Wall -Wextra -fopenmp -std=c++17 -fvisibility=hidden -fvisibility-inlines-hidden -msse2 -msse3 -mssse3 -fPIC -g
+    C Compiler:                  /usr/bin/cc
+    C flags (Release):           -Wall -Wextra -fopenmp -std=c++17 -fvisibility=hidden -fvisibility-inlines-hidden -msse2 -msse3 -mssse3 -fPIC -O3 -DNDEBUG
+    C flags (Debug):             -Wall -Wextra -fopenmp -std=c++17 -fvisibility=hidden -fvisibility-inlines-hidden -msse2 -msse3 -mssse3 -fPIC -g
+    Linker flags (Release):
+    Linker flags (Debug):
+    Use cxx standard:            17
+
+  ViSP modules:
+    To be built:                 core dnn_tracker gui imgproc io java_bindings_generator klt me sensor ar blob robot visual_features vs vision detection mbt tt tt_mi
+    Disabled:                    -
+    Disabled by dependency:      -
+    Unavailable:                 java
+    Enable visp namespace:       no
+    Enable explicit keyword:     no
+
+  Python 3:
+    Interpreter:                 /home/deepak/anaconda3/bin/python3 (ver 3.13.9)
+
+  Java:                          
+    ant:                         no
+    Java:                        no
+    JNI:                         no
+    Java wrappers:               no
+
+  Python3 bindings:              no
+    Requirements: 
+      Python version > 3.7.0:    ok (ver 3.13.9)
+      Python in virtual env. or conda (or system with override):
+                                 failed
+      Pybind11 found:            failed
+      CMake > 3.19.0:            ok (3.28.3)
+      C++ standard > 201703L:    ok (201703L)
+
+  Build options: 
+    Build deprecated:            yes
+    Build with moment combine:   no
+
+  OpenCV: 
+    Version:                     n/a
+
+  YARP: 
+    Version:                     n/a
+
+  Mathematics: 
+    Blas/Lapack:                 yes
+    \- Use MKL:                  no
+    \- Use OpenBLAS:             no
+    \- Use Atlas:                no
+    \- Use Netlib:               no
+    \- Use GSL:                  no
+    \- Use Lapack (built-in):    yes (ver 3.2.1)
+    Use Eigen3:                  no
+    Use OpenCV:                  no
+
+  Simulator: 
+    Ogre simulator: 
+    \- Use Ogre3D:               no
+    \- Use OIS:                  no
+    Coin simulator: 
+    \- Use Coin3D:               no
+    \- Use SoWin:                no
+    \- Use SoXt:                 no
+    \- Use SoQt:                 no
+    \- Use Qt5:                  no
+    \- Use Qt4:                  no
+    \- Use Qt3:                  no
+    Panda3D:                     no
+
+  Media I/O: 
+    Use JPEG:                    no
+    Use PNG:                     no
+    \- Use ZLIB:                 yes (ver 1.3)
+    Use OpenCV:                  no
+    Use stb_image (built-in):    yes (ver 2.30.0)
+    Use TinyEXR (built-in):      yes (ver 1.0.9)
+    Use simdlib (built-in):      yes (ver 4.9.109)
+    Use npz I/O (built-in):      yes
+
+  Real robots: 
+    Use Afma6:                   no
+    Use Franka:                  no
+    Use Viper650:                no
+    Use Viper850:                no
+    Use ur_rtde:                 no
+    Use Kinova Jaco:             no
+    Use aria (Pioneer):          no
+    Use PTU46:                   no
+    Use Biclops PTU:             no
+    Use Flir PTU SDK:            no
+    Use MAVSDK:                  no
+    Use Parrot ARSDK:            no
+    \- Use ffmpeg:               no
+    Use Virtuose:                no
+    Use qbdevice (built-in):     yes (ver 2.6.0)
+    Use takktile2 (built-in):    yes (ver 1.0.0)
+    Use pololu (built-in):       yes (ver 1.0.0)
+
+  GUI: 
+    Use X11:                     no
+    Use GTK2:                    no
+    Use OpenCV:                  no
+    Use GDI:                     no
+    Use Direct3D:                no
+
+  Cameras: 
+    Use DC1394-2.x:              no
+    Use CMU 1394:                no
+    Use V4L2:                    no
+    Use directshow:              no
+    Use OpenCV:                  no
+    Use FLIR Flycapture:         no
+    Use Basler Pylon:            no
+    Use IDS uEye:                no
+
+  RGB-D sensors: 
+    Use Realsense2:              no
+    Use Occipital Structure:     no
+    Use Kinect:                  no
+    \- Use libfreenect:          no
+    \- Use libusb-1:             no
+    \- Use std::thread:          yes
+    Use PCL:                     no
+    \- Use VTK:                  no
+
+  F/T sensors: 
+    Use atidaq (built-in):       no
+    Use comedi:                  no
+    Use IIT SDK:                 no
+
+  Mocap: 
+    Use Qualisys:                no
+    Use Vicon:                   no
+
+  Detection: 
+    Use zbar:                    no
+    Use dmtx:                    no
+    Use AprilTag:                build (ver 3.4.6)
+    \- Use big family:           yes
+    \- Use copy fct:             yes
+    \- Use pose fct:             yes
+    \- Use aruco:                yes
+
+  Misc: 
+    Use Clipper (built-in):      no
+    Use pugixml (built-in):      yes (ver 1.14.0)
+    Use libxml2:                 no
+    Use json (nlohmann system):  yes (ver 3.11.2)
+
+  Optimization: 
+    Use OpenMP:                  yes (ver 4.5)
+    Use std::thread:             yes
+    Use pthread:                 yes
+    Use simdlib (built-in):      yes (ver 4.9.109)
+
+  DNN: 
+    Use CUDA Toolkit:            no
+    Use TensorRT:                no
+
+  Documentation: 
+    Use doxygen:                 no
+    \- Use mathjax:              no
+    \- Use doxygen-awesome:      no
+
+  Tests and samples:
+    Use Catch2:                  build (ver 3.13.0)
+    Tests:                       yes
+    Apps:                        yes
+    Demos:                       yes
+    Examples:                    yes
+    Tutorials:                   yes
+    Dataset found:               no
+
+  Library dirs:
+
+  Install path:                  /usr/local
+
+==========================================================

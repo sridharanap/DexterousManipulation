@@ -1,0 +1,5 @@
+4
+-0.150000 0.212500 0.012000 # top-left front corner
+0.150000 0.212500 0.012000 # top-right front corner
+0.150000 -0.212500 0.012000 # bottom-right front corner
+-0.150000 -0.212500 0.012000 # bottom-left front corner
