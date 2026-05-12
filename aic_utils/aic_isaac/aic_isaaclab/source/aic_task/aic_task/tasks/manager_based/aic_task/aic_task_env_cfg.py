@@ -13,7 +13,9 @@ from isaaclab.assets import ArticulationCfg, AssetBaseCfg, RigidObjectCfg
 from isaaclab.envs import ManagerBasedRLEnvCfg
 from isaaclab.envs.mdp import JointPositionActionCfg
 from isaaclab.envs.mdp import DifferentialInverseKinematicsActionCfg
+from isaaclab.envs.mdp.actions.actions_cfg import OperationalSpaceControllerActionCfg
 from isaaclab.controllers.differential_ik_cfg import DifferentialIKControllerCfg
+from isaaclab.controllers.operational_space_cfg import OperationalSpaceControllerCfg
 from isaaclab.managers import ActionTermCfg as ActionTerm
 from isaaclab.managers import EventTermCfg as EventTerm
 from isaaclab.managers import ObservationGroupCfg as ObsGroup
@@ -1011,6 +1013,41 @@ class CurriculumCfg:
 
 
 @configclass
+class AICTaskImpedanceControlCurriculumCfg(CurriculumCfg):
+    """Curriculum terms tuned for the impedance-control variant.
+
+    This keeps the inherited ResiP/cheat reward schedule and only adjusts the
+    impedance-specific pacing of the dense close-range shaping and residual
+    regularization.
+    """
+
+    ee_jerk_weaning = CurrTerm(
+        func=mdp.modify_reward_weight,
+        params={"term_name": "ee_jerk", "weight": -1.0e-10, "num_steps": 30000},
+    )
+
+    exp_distance_curriculum = CurrTerm(
+        func=mdp.modify_reward_weight,
+        params={"term_name": "tip_port_tracking_exp", "weight": 0.2, "num_steps": 50000},
+    )
+
+    residual_magnitude_curriculum = CurrTerm(
+        func=mdp.modify_reward_weight,
+        params={"term_name": "residual_magnitude_penalty", "weight": -0.1, "num_steps": 40000},
+    )
+
+    ati_force_curriculum = CurrTerm(
+        func=mdp.modify_reward_weight,
+        params={"term_name": "ati_force_target", "weight": 0.01, "num_steps": 9600},
+    )
+
+    time_penalty_curriculum = CurrTerm(
+        func=mdp.modify_reward_weight,
+        params={"term_name": "time_penalty", "weight": -0.2, "num_steps": 6400},
+    )
+
+
+@configclass
 class CheatResiPTerminationsCfg:
     """Termination terms for the cheat-insertion ResiP pipeline.
 
@@ -1213,5 +1250,151 @@ class AICTaskCheatResiPTaskSpaceEnvCfg(AICTaskCheatResiPEnvCfg):
             task_rot_clip=0.2
         )
 
+
+##
+# OSC (Operational Space Controller) Variants
+##
+
+
+@configclass
+class AICTaskSceneImpedanceControlCfg(AICTaskCheatResiPSceneCfg):
+    """Scene variant configured for Operational Space Control (OSC/Impedance Control).
+    
+    Key differences from base scene:
+    - Actuator stiffness and damping set to 0 (pure torque control, no implicit position PD)
+    - Gravity disabled on robot links (handled externally for gravity compensation)
+    
+    This configuration ensures the robot actuators don't fight OSC torque commands.
+    """
+    
+    def __post_init__(self):
+        super().__post_init__()
+        
+        # Modify actuator properties for OSC control
+        # OSC needs pure torque commands without implicit position PD control
+        if "arm" in self.robot.actuators:
+            self.robot.actuators["arm"].stiffness = 0.0
+            self.robot.actuators["arm"].damping = 0.0
+        
+        # Disable gravity on robot for external gravity compensation
+        # This prevents the simulator from applying gravity forces that would interfere with OSC
+        if self.robot.spawn.rigid_props is not None:
+            self.robot.spawn.rigid_props.disable_gravity = True
+            
+
+@configclass
+class CheatResiPImpedanceControlRewardsCfg(CheatResiPRewardsCfg):
+    """Rewards for the ResiP pipeline (residual RL) with the cheat-insertion base policy.
+
+    Active rewards:
+    - tip_port_tracking_tanh: dense signal toward port
+    - tip_to_port_z_progress: rewards vertical descent (with XY alignment factor)
+    - Smoothness: action_rate, joint_vel, joint_acc, joint_jerk, ee_acc, ee_jerk
+    - Safety: joint_pos_limits, ati_force_target
+    - residual_magnitude_penalty: keeps PPO corrections small
+    - tip_port_success_bonus: sparse completion reward
+    - time_penalty: encourages faster insertion
+    """
+    
+    # -- Success bonus --
+    tip_port_success_bonus = RewTerm(
+        func=mdp.tip_to_port_success_condition,
+        weight=10000.0,
+        params={
+            "asset_cfg": SceneEntityCfg("robot", body_names="sfp_tip_link"),
+            "position_tolerance": 0.005,
+            "xy_tolerance": 0.004,
+            "z_min_offset": -0.020,
+            "z_max_offset": 0.004,
+            "port_prim_template": "/World/envs/env_{env_i}/nic_card/sfp_port_0_link",
+        },
+    )
+
+
+@configclass
+class AICTaskCheatResiPImpedanceControlEnvCfg(AICTaskCheatResiPTaskSpaceEnvCfg):
+    """ResiP environment with OSC (Operational Space Controller) for torque-based control.
+    
+    This variant replaces DifferentialInverseKinematicsActionCfg with OperationalSpaceControllerActionCfg,
+    enabling direct torque control for achieving task-space targets.
+    
+    Key features:
+    - Uses OperationalSpaceControllerActionCfg instead of DifferentialIKControllerCfg
+    - Accepts 7D task-space pose targets (position + orientation)
+    - Applies torques directly to track desired poses with impedance control
+    - Uses 0 stiffness/damping on actuators (torque control only)
+    - Gravity is disabled on robot links
+    """
+    
+    scene: AICTaskSceneImpedanceControlCfg = AICTaskSceneImpedanceControlCfg(num_envs=1, env_spacing=4.0)
+    rewards: CheatResiPImpedanceControlRewardsCfg = CheatResiPImpedanceControlRewardsCfg()
+    curriculum: AICTaskImpedanceControlCurriculumCfg = AICTaskImpedanceControlCurriculumCfg()
+    
+    def __post_init__(self) -> None:
+        """Configure OSC-based action control."""
+        super().__post_init__()
+
+        self.episode_length_s = 30.0
+        self.sim.physx.min_position_iteration_count = 64
+        self.sim.physx.min_velocity_iteration_count = 16
+        self.sim.physx.enable_ccd = True
+        
+        # Override the action config to use OSC instead of DifferentialIK
+        _joint_names = [
+            "shoulder_pan_joint",
+            "shoulder_lift_joint",
+            "elbow_joint",
+            "wrist_1_joint",
+            "wrist_2_joint",
+            "wrist_3_joint",
+        ]
+        
+        # Import the OSC cheat action module
+        from .mdp.cheat_action_osc import CheatInsertionActionOSCCfg
+        
+        # Replace the arm action with OSC-based cheat insertion
+        self.actions.arm_action = CheatInsertionActionOSCCfg(
+            asset_name="robot",
+            joint_names=_joint_names,
+            low_level_actions=OperationalSpaceControllerActionCfg(
+                asset_name="robot",
+                joint_names=_joint_names,
+                body_name="wrist_3_link",
+                controller_cfg=OperationalSpaceControllerCfg(
+                    target_types=["pose_abs"],
+                    impedance_mode="fixed",
+                    inertial_dynamics_decoupling=True,
+                    partial_inertial_dynamics_decoupling=False,
+                    gravity_compensation=False,  # Gravity is disabled in the scene for OSC
+                    # contact_wrench_stiffness_task=[0.0, 0.0, 0.1, 0.0, 0.0, 0.0],  # Only Z-axis wrench control for insertion
+                    motion_control_axes_task=[1, 1, 1, 1, 1, 1],  # Position (XYZ), Orientation (roll, pitch, yaw);
+                    # contact_wrench_control_axes_task=[0, 0, 1, 0, 0, 0],  # Only Z-axis wrench
+                    motion_stiffness_task=[150.0, 150.0, 150.0, 150.0, 150.0, 150.0],  # Stiffness for position and orientation control
+                    motion_damping_ratio_task=1.0,
+                    # nullspace_control="position",
+                ),
+            ),
+            tip_body_name="sfp_tip_link",
+            wrist_body_name="wrist_3_link",
+            port_prim_path="/World/envs/env_{env_i}/nic_card/sfp_port_0_link",
+            port_surface_offset=float(os.getenv("CHEAT_PORT_SURFACE_OFFSET", "0.0458")),
+            approach_height=float(os.getenv("CHEAT_APPROACH_HEIGHT", "0.05")),
+            approach_steps=int(os.getenv("CHEAT_APPROACH_STEPS", "200")),
+            approach_hold_steps=int(os.getenv("CHEAT_APPROACH_HOLD_STEPS", "50")),
+            insertion_depth=float(os.getenv("CHEAT_INSERTION_DEPTH", "-0.001")),
+            descent_step_size=float(os.getenv("CHEAT_DESCENT_STEP_SIZE", "0.0005")),
+            descent_max_z_error=float(os.getenv("CHEAT_DESCENT_MAX_Z_ERROR", "0.005")),
+            spiral_growth_rate=float(os.getenv("CHEAT_SPIRAL_GROWTH_RATE", "0.000015")),
+            spiral_max_radius=float(os.getenv("CHEAT_SPIRAL_MAX_RADIUS", "0.004")),
+            spiral_omega=float(os.getenv("CHEAT_SPIRAL_OMEGA", "0.2")),
+            alpha=0.1,
+            residual_clip=0.2,
+            base_weight=1.0,
+            residual_weight=float(os.getenv("RESIP_RESIDUAL_WEIGHT", "1.0")),
+            task_pos_clip=0.004,
+            task_rot_clip=0.2
+        )
+
+        self.teleop_devices = DevicesCfg(devices={})
 
 
