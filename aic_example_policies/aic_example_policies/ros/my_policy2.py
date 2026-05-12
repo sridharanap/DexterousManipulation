@@ -118,6 +118,11 @@ class my_policy2(Policy):
                 "my_policy2_use_phase_synchronization", True
             ).value
         )
+        self._sc_staging_offset_from_port_z = float(
+            parent_node.declare_parameter(
+                "my_policy2_sc_staging_offset_from_port_z", 0.03
+            ).value
+        )
         self._phase_configs = self._declare_phase_configs(parent_node)
 
         # Keep the same default artifact root as my_policy so the existing
@@ -569,14 +574,30 @@ class my_policy2(Policy):
         plug_tf_stamped = self._lookup_transform(self._BASE_FRAME, plug_frame)
         return port_tf_stamped.transform, plug_tf_stamped.transform
 
+    def _effective_offset_from_port_z(self, phase_name: str, task: Task) -> float:
+        config = self._phase_configs[phase_name]
+
+        if phase_name == "staging" and task.port_name.startswith("sc_port"):
+            self.get_logger().info(
+                f"Using SC-specific staging offset {self._sc_staging_offset_from_port_z:.3f} m "
+                f"for port '{task.port_name}'")
+            return self._sc_staging_offset_from_port_z
+
+        return config.offset_from_port_z
+
     def _build_phase_target_pose(
         self,
         phase_name: str,
+        task: Task,
         start_pose: Pose,
         port_transform: Transform,
         plug_transform: Transform,
     ) -> Pose:
+
         config = self._phase_configs[phase_name]
+        effective_offset_from_port_z = self._effective_offset_from_port_z(
+            phase_name=phase_name,
+            task=task)
 
         if phase_name == "clearance":
             target_x = start_pose.position.x
@@ -590,8 +611,8 @@ class my_policy2(Policy):
         plug_tip_to_tcp_z = start_pose.position.z - plug_transform.translation.z
         target_z = (
             port_transform.translation.z
-            + config.offset_from_port_z
-            + plug_tip_to_tcp_z   ##################################
+            + effective_offset_from_port_z
+            + plug_tip_to_tcp_z
         )
 
         q_goal = self._aligned_tcp_orientation(
@@ -746,6 +767,7 @@ class my_policy2(Policy):
         start_pose = observation.controller_state.tcp_pose
         goal_pose = self._build_phase_target_pose(
             phase_name=phase_name,
+            task=task,
             start_pose=start_pose,
             port_transform=port_transform,
             plug_transform=plug_transform,
