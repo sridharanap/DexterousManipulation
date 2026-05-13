@@ -86,13 +86,13 @@ class CenterCameraDarkSearchNode(Node):
             self.declare_parameter("full_dark_fraction", 0.95).value
         )
         self.xy_velocity_gain = float(
-            self.declare_parameter("xy_velocity_gain", 0.8).value
+            self.declare_parameter("xy_velocity_gain", 0.2).value
         )
         self.min_xy_velocity = float(
-            self.declare_parameter("min_xy_velocity", 0.3).value
+            self.declare_parameter("min_xy_velocity", 0.05).value
         )
         self.max_xy_velocity = float(
-            self.declare_parameter("max_xy_velocity", 0.8).value
+            self.declare_parameter("max_xy_velocity", 0.2).value
         )
         self.full_dark_z_velocity = float(
             self.declare_parameter("full_dark_z_velocity", 0.02).value
