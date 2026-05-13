@@ -33,11 +33,13 @@ class DetectionCenter:
     v: float
     class_name: str
     score: float
+    width: float
+    height: float
 
 
-class ComputeNicPoint(Node):
+class ComputeAllNicPointsPlane(Node):
     def __init__(self, args: argparse.Namespace) -> None:
-        super().__init__("compute_nic_point")
+        super().__init__("compute_all_nic_points_plane")
 
         if DETECTION_MSG is None:
             raise RuntimeError(
@@ -50,7 +52,7 @@ class ComputeNicPoint(Node):
         self.listener = TransformListener(self.buffer, self)
 
         self.last_camera_info: Optional[CameraInfo] = None
-        self.last_detection: Optional[DetectionCenter] = None
+        self.last_detections: list[DetectionCenter] = []
 
         self.create_subscription(
             CameraInfo,
@@ -70,16 +72,12 @@ class ComputeNicPoint(Node):
         self.last_camera_info = msg
 
     def detections_cb(self, msg) -> None:
-        det = self.extract_detection_center(msg)
-        if det is not None:
-            self.last_detection = det
+        self.last_detections = self.extract_all_detection_centers(msg)
 
-    def extract_detection_center(self, msg) -> Optional[DetectionCenter]:
-        if not hasattr(msg, "detections") or len(msg.detections) == 0:
-            return None
-
-        best = None
-        best_score = -math.inf
+    def extract_all_detection_centers(self, msg) -> list[DetectionCenter]:
+        out: list[DetectionCenter] = []
+        if not hasattr(msg, "detections"):
+            return out
 
         for det in msg.detections:
             class_name = str(getattr(det, "class_name", ""))
@@ -87,45 +85,37 @@ class ComputeNicPoint(Node):
 
             if self.args.class_name and class_name != self.args.class_name:
                 continue
+            if score < self.args.min_score:
+                continue
 
-            if score > best_score:
-                best = det
-                best_score = score
+            if hasattr(det, "bbox") and hasattr(det.bbox, "center") and hasattr(det.bbox, "size"):
+                center = det.bbox.center.position
+                size = det.bbox.size
+                out.append(
+                    DetectionCenter(
+                        u=float(center.x),
+                        v=float(center.y),
+                        class_name=class_name,
+                        score=score,
+                        width=float(size.x),
+                        height=float(size.y),
+                    )
+                )
 
-        if best is None:
-            return None
-
-        if hasattr(best, "bbox") and hasattr(best.bbox, "center"):
-            center = best.bbox.center.position
-            return DetectionCenter(
-                u=float(center.x),
-                v=float(center.y),
-                class_name=str(getattr(best, "class_name", "")),
-                score=float(getattr(best, "score", 0.0)),
-            )
-
-        return None
+        return out
 
     def wait_for_inputs(self) -> None:
         deadline = self.get_clock().now() + Duration(seconds=self.args.timeout)
-
         while rclpy.ok() and self.get_clock().now() < deadline:
             rclpy.spin_once(self, timeout_sec=0.1)
-            if self.last_camera_info is not None and self.last_detection is not None:
+            if self.last_camera_info is not None and len(self.last_detections) > 0:
                 return
-
-        raise RuntimeError("Timed out waiting for camera_info and detection")
+        raise RuntimeError("Timed out waiting for camera_info and detections")
 
     def lookup_transform(self, target_frame: str, source_frame: str):
-        self.get_logger().info(f"Waiting for TF {target_frame} <- {source_frame}")
-
-        future = self.buffer.wait_for_transform_async(
-            target_frame,
-            source_frame,
-            Time(),
-        )
-
+        future = self.buffer.wait_for_transform_async(target_frame, source_frame, Time())
         deadline = self.get_clock().now() + Duration(seconds=self.args.timeout)
+
         while rclpy.ok() and self.get_clock().now() < deadline:
             rclpy.spin_once(self, timeout_sec=0.1)
             if future.done():
@@ -143,98 +133,102 @@ class ComputeNicPoint(Node):
             timeout=Duration(seconds=1.0),
         )
 
+    def compute_common_depth(self) -> tuple[float, float]:
+        tf = self.lookup_transform(self.args.base_frame, self.args.camera_frame)
+        cam_z_base = float(tf.transform.translation.z)
+
+        # For a top-down camera aligned with base, Option A depth is the vertical
+        # difference between camera height and port plane height.
+        z = cam_z_base - self.args.port_height_base
+        if z <= 0.0:
+            raise RuntimeError(
+                f"Computed non-positive depth Z={z:.6f}. "
+                f"camera_z_base={cam_z_base:.6f}, port_height_base={self.args.port_height_base:.6f}"
+            )
+        return cam_z_base, z
+
     def compute(self) -> int:
         self.wait_for_inputs()
 
         cam = self.last_camera_info
-        det = self.last_detection
         assert cam is not None
-        assert det is not None
 
         fx = float(cam.k[0])
         fy = float(cam.k[4])
         cx = float(cam.k[2])
         cy = float(cam.k[5])
 
-        tf_base_camera = self.lookup_transform(self.args.base_frame, self.args.camera_frame)
-        z_camera_base = float(tf_base_camera.transform.translation.z)
+        cam_z_base, z = self.compute_common_depth()
+        detections = sorted(self.last_detections, key=lambda d: d.score, reverse=True)
 
-        z_port_base = float(self.args.port_height_base)
-
-        z_depth = z_camera_base - z_port_base
-
-        if z_depth <= 0.0:
-            raise RuntimeError(
-                f"Computed non-positive depth: z_camera_base={z_camera_base:.6f}, "
-                f"z_port_base={z_port_base:.6f}, z_depth={z_depth:.6f}"
-            )
-
-        x = (det.u - cx) * z_depth / fx
-        y = (det.v - cy) * z_depth / fy
-
-        self.get_logger().info("=== Detection ===")
+        self.get_logger().info(f"Found {len(detections)} nic_port detections")
         self.get_logger().info(
-            f"class={det.class_name}, score={det.score:.4f}, u={det.u:.6f}, v={det.v:.6f}"
+            f"camera_z_base={cam_z_base:.6f}, port_height_base={self.args.port_height_base:.6f}, Z={z:.6f}"
         )
 
-        self.get_logger().info("=== Camera intrinsics ===")
-        self.get_logger().info(
-            f"fx={fx:.6f}, fy={fy:.6f}, cx={cx:.6f}, cy={cy:.6f}"
-        )
-
-        self.get_logger().info("=== Heights in base frame ===")
-        self.get_logger().info(f"z_camera_base = {z_camera_base:.6f}")
-        self.get_logger().info(f"z_port_base   = {z_port_base:.6f}")
-
-        self.get_logger().info("=== Camera-to-port depth ===")
-        self.get_logger().info(f"Z_depth = z_camera_base - z_port_base = {z_depth:.6f}")
-
-        self.get_logger().info("=== Option A result ===")
-        self.get_logger().info(
-            f"Point in {self.args.camera_frame}: X={x:.6f}, Y={y:.6f}, Z={z_depth:.6f}"
-        )
-
-        print("\nRESULT")
-        print(f"u = {det.u}")
-        print(f"v = {det.v}")
+        print("\nRESULTS")
+        print(f"camera_frame = {self.args.camera_frame}")
+        print(f"base_frame = {self.args.base_frame}")
         print(f"fx = {fx}")
         print(f"fy = {fy}")
         print(f"cx = {cx}")
         print(f"cy = {cy}")
-        print(f"z_camera_base = {z_camera_base}")
-        print(f"z_port_base = {z_port_base}")
-        print(f"Z_depth = {z_depth}")
-        print(f"Point in {self.args.camera_frame}: [{x}, {y}, {z_depth}]")
+        print(f"camera_z_base = {cam_z_base}")
+        print(f"port_height_base = {self.args.port_height_base}")
+        print(f"common_Z = {z}")
+
+        for i, det in enumerate(detections, start=1):
+            x = (det.u - cx) * z / fx
+            y = (det.v - cy) * z / fy
+
+            xmin = det.u - det.width / 2.0
+            xmax = det.u + det.width / 2.0
+            ymin = det.v - det.height / 2.0
+            ymax = det.v + det.height / 2.0
+
+            print(f"\nPort #{i}")
+            print(f"class = {det.class_name}")
+            print(f"score = {det.score}")
+            print(f"u = {det.u}")
+            print(f"v = {det.v}")
+            print(f"bbox_xyxy = [{xmin}, {ymin}, {xmax}, {ymax}]")
+            print(f"computed_point_in_{self.args.camera_frame} = [{x}, {y}, {z}]")
 
         return 0
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Compute NIC port 3D point using Option A from YOLO + camera_info + fixed port height."
+        description="Compute 3D points for all nic_port detections using Option A with a common port plane height."
     )
     parser.add_argument("--detections-topic", default="/yolo/detections")
     parser.add_argument("--camera-info-topic", default="/center_camera/camera_info")
-    parser.add_argument("--base-frame", default="base_link")
     parser.add_argument("--camera-frame", default="center_camera/optical")
+    parser.add_argument("--base-frame", default="base_link")
     parser.add_argument("--class-name", default="nic_port")
-    parser.add_argument("--port-height-base", type=float, default=0.179)
+    parser.add_argument("--min-score", type=float, default=0.1)
     parser.add_argument("--timeout", type=float, default=20.0)
+    parser.add_argument(
+        "--port-height-base",
+        type=float,
+        default=0.179,
+        help="Port plane height in base_link, in meters",
+    )
     return parser.parse_args()
 
 
 def main() -> int:
-    args = parse_args()
-    rclpy.init()
-    node = ComputeNicPoint(args)
-    try:
-        return node.compute()
-    except Exception as exc:
-        node.get_logger().error(str(exc))
-        return 1
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+        args = parse_args()
+        rclpy.init()
+        node = ComputeAllNicPointsPlane(args)
+        try:
+            return node.compute()
+        except Exception as exc:
+            node.get_logger().error(str(exc))
+            return 1
+        finally:
+            node.destroy_node()
+            rclpy.shutdown()
 
 
 if __name__ == "__main__":
