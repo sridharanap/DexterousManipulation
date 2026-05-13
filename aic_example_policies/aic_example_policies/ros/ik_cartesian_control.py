@@ -212,6 +212,8 @@ class IkCartesianControl(Node):
         tcp_xyz_base, _ = transform_to_parts(
             self.lookup(self.args.base_frame, self.args.tcp_frame)
         )
+        tcp_xyz_base[2] += self.args.height_offset
+
         _, r_tcp_controlled = transform_to_parts(
             self.lookup(self.args.tcp_frame, self.args.controlled_frame)
         )
@@ -304,6 +306,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--timeout", type=float, default=8.0)
     parser.add_argument("--repeat", type=int, default=20)
     parser.add_argument("--repeat-period", type=float, default=0.1)
+    parser.add_argument(
+        "--height-offset",
+        type=float,
+        default=0.05,
+        help="Extra height added in base frame during top-down alignment, in meters.",
+    )
 
     args = parser.parse_args()
     modes = sum(value is not None for value in [args.pose, args.relative])
