@@ -8963,9 +8963,11 @@ packages:
   - ros-kilted-aic-task-interfaces
   - ros-kilted-geometry-msgs
   - transforms3d
+  - ros-kilted-rcl-interfaces
   - ros-kilted-rclpy
   - ros-kilted-tf2-ros
   - ros-kilted-sensor-msgs
+  - ros-kilted-std-msgs
   - ros-kilted-std-srvs
   - ros-kilted-trajectory-msgs
   - ros2-distro-mutex
@@ -8988,9 +8990,11 @@ packages:
   - ros-kilted-aic-task-interfaces
   - ros-kilted-geometry-msgs
   - transforms3d
+  - ros-kilted-rcl-interfaces
   - ros-kilted-rclpy
   - ros-kilted-tf2-ros
   - ros-kilted-sensor-msgs
+  - ros-kilted-std-msgs
   - ros-kilted-std-srvs
   - ros-kilted-trajectory-msgs
   - ros2-distro-mutex

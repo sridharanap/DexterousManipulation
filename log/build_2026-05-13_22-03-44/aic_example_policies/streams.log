@@ -1,0 +1,77 @@
+[0.547s] Invoking command in '/home/dbz/dp_ws/src/DexterousManipulation/aic_example_policies': CONDA_ENV_SHLVL_3_PIXI_PROMPT=(aic) CONDA_PROMPT_MODIFIER=(base) DEBUGINFOD_URLS=https://debuginfod.ubuntu.com PIXI_PROMPT=(aic) PS1=(aic) (base) \[\e]0;\u@\h: \w\a\]${debian_chroot:+($debian_chroot)}\[\033[01;32m\]\u@\h\[\033[00m\]:\[\033[01;34m\]\w\[\033[00m\]\$ PYTHONPATH=/home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py egg_info --egg-base ../build/aic_example_policies build --build-base /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build install --record /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/install.log --single-version-externally-managed install_data
+[0.737s] running egg_info
+[0.750s] creating ../build/aic_example_policies/aic_example_policies.egg-info
+[0.750s] writing ../build/aic_example_policies/aic_example_policies.egg-info/PKG-INFO
+[0.750s] writing dependency_links to ../build/aic_example_policies/aic_example_policies.egg-info/dependency_links.txt
+[0.750s] writing entry points to ../build/aic_example_policies/aic_example_policies.egg-info/entry_points.txt
+[0.750s] writing requirements to ../build/aic_example_policies/aic_example_policies.egg-info/requires.txt
+[0.751s] writing top-level names to ../build/aic_example_policies/aic_example_policies.egg-info/top_level.txt
+[0.751s] writing manifest file '../build/aic_example_policies/aic_example_policies.egg-info/SOURCES.txt'
+[0.777s] reading manifest file '../build/aic_example_policies/aic_example_policies.egg-info/SOURCES.txt'
+[0.778s] writing manifest file '../build/aic_example_policies/aic_example_policies.egg-info/SOURCES.txt'
+[0.778s] running build
+[0.778s] running build_py
+[0.778s] creating /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies
+[0.778s] copying aic_example_policies/__init__.py -> /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies
+[0.779s] creating /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/ros
+[0.779s] copying aic_example_policies/ros/WallPresser.py -> /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/ros
+[0.789s] copying aic_example_policies/ros/center_camera_black_white_node.py -> /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/ros
+[0.789s] copying aic_example_policies/ros/__init__.py -> /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/ros
+[0.789s] copying aic_example_policies/ros/SpeedDemon.py -> /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/ros
+[0.790s] copying aic_example_policies/ros/CheatCode.py -> /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/ros
+[0.790s] copying aic_example_policies/ros/GentleGiant.py -> /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/ros
+[0.790s] copying aic_example_policies/ros/cad_pose_camera_mux.py -> /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/ros
+[0.790s] copying aic_example_policies/ros/WaveArm.py -> /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/ros
+[0.790s] copying aic_example_policies/ros/WallToucher.py -> /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/ros
+[0.791s] copying aic_example_policies/ros/RunACT.py -> /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/ros
+[0.791s] copying aic_example_policies/ros/center_camera_quadrant_direction.py -> /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/ros
+[0.791s] copying aic_example_policies/ros/cad_pose_search_signal.py -> /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/ros
+[0.791s] copying aic_example_policies/ros/center_camera_dark_search.py -> /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/ros
+[0.791s] running install
+[0.795s] running install_lib
+[0.808s] creating /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies
+[0.808s] creating /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/ros
+[0.808s] copying /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/ros/WallPresser.py -> /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/ros
+[0.808s] copying /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/ros/center_camera_black_white_node.py -> /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/ros
+[0.808s] copying /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/ros/__init__.py -> /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/ros
+[0.808s] copying /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/ros/SpeedDemon.py -> /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/ros
+[0.808s] copying /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/ros/CheatCode.py -> /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/ros
+[0.808s] copying /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/ros/GentleGiant.py -> /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/ros
+[0.808s] copying /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/ros/cad_pose_camera_mux.py -> /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/ros
+[0.808s] copying /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/ros/WaveArm.py -> /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/ros
+[0.809s] copying /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/ros/WallToucher.py -> /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/ros
+[0.809s] copying /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/ros/RunACT.py -> /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/ros
+[0.809s] copying /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/ros/center_camera_quadrant_direction.py -> /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/ros
+[0.809s] copying /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/ros/cad_pose_search_signal.py -> /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/ros
+[0.809s] copying /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/ros/center_camera_dark_search.py -> /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/ros
+[0.809s] copying /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build/lib/aic_example_policies/__init__.py -> /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies
+[0.809s] byte-compiling /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/ros/WallPresser.py to WallPresser.cpython-312.pyc
+[0.810s] byte-compiling /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/ros/center_camera_black_white_node.py to center_camera_black_white_node.cpython-312.pyc
+[0.811s] byte-compiling /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/ros/__init__.py to __init__.cpython-312.pyc
+[0.811s] byte-compiling /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/ros/SpeedDemon.py to SpeedDemon.cpython-312.pyc
+[0.811s] byte-compiling /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/ros/CheatCode.py to CheatCode.cpython-312.pyc
+[0.812s] byte-compiling /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/ros/GentleGiant.py to GentleGiant.cpython-312.pyc
+[0.813s] byte-compiling /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/ros/cad_pose_camera_mux.py to cad_pose_camera_mux.cpython-312.pyc
+[0.814s] byte-compiling /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/ros/WaveArm.py to WaveArm.cpython-312.pyc
+[0.814s] byte-compiling /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/ros/WallToucher.py to WallToucher.cpython-312.pyc
+[0.814s] byte-compiling /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/ros/RunACT.py to RunACT.cpython-312.pyc
+[0.816s] byte-compiling /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/ros/center_camera_quadrant_direction.py to center_camera_quadrant_direction.cpython-312.pyc
+[0.817s] byte-compiling /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/ros/cad_pose_search_signal.py to cad_pose_search_signal.cpython-312.pyc
+[0.817s] byte-compiling /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/ros/center_camera_dark_search.py to center_camera_dark_search.cpython-312.pyc
+[0.819s] byte-compiling /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies/__init__.py to __init__.cpython-312.pyc
+[0.819s] running install_data
+[0.819s] creating /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/share/ament_index/resource_index/packages
+[0.819s] copying resource/aic_example_policies -> /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/share/ament_index/resource_index/packages
+[0.819s] copying package.xml -> /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/share/aic_example_policies
+[0.819s] creating /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/share/aic_example_policies/launch
+[0.819s] copying launch/cad_pose_camera_search.launch.py -> /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/share/aic_example_policies/launch
+[0.820s] running install_egg_info
+[0.832s] Copying ../build/aic_example_policies/aic_example_policies.egg-info to /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages/aic_example_policies-0.0.1-py3.12.egg-info
+[0.833s] running install_scripts
+[0.859s] Installing cad_pose_camera_mux script to /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/aic_example_policies
+[0.859s] Installing cad_pose_search_signal script to /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/aic_example_policies
+[0.859s] Installing center_camera_black_white_node script to /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/aic_example_policies
+[0.859s] Installing center_camera_dark_search script to /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/aic_example_policies
+[0.860s] Installing center_camera_quadrant_direction script to /home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/aic_example_policies
+[0.860s] writing list of installed files to '/home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/install.log'
+[0.883s] Invoked command in '/home/dbz/dp_ws/src/DexterousManipulation/aic_example_policies' returned '0': CONDA_ENV_SHLVL_3_PIXI_PROMPT=(aic) CONDA_PROMPT_MODIFIER=(base) DEBUGINFOD_URLS=https://debuginfod.ubuntu.com PIXI_PROMPT=(aic) PS1=(aic) (base) \[\e]0;\u@\h: \w\a\]${debian_chroot:+($debian_chroot)}\[\033[01;32m\]\u@\h\[\033[00m\]:\[\033[01;34m\]\w\[\033[00m\]\$ PYTHONPATH=/home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/dbz/dp_ws/src/DexterousManipulation/install/aic_example_policies/lib/python3.12/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py egg_info --egg-base ../build/aic_example_policies build --build-base /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/build install --record /home/dbz/dp_ws/src/DexterousManipulation/build/aic_example_policies/install.log --single-version-externally-managed install_data

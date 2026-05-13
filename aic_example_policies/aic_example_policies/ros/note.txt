@@ -1,0 +1,147 @@
+export DBX_CONTAINER_MANAGER=docker # did bashrc
+distrobox enter --root aic_eval
+/entrypoint.sh ground_truth:=false start_aic_engine:=false
+
+
+
+
+pixi shell 
+
+
+cd ~/ws_aic/src/aic
+export DBX_CONTAINER_MANAGER=docker # did bashrc
+pixi run ros2 run aic_model aic_model --ros-args -p use_sim_time:=true -p policy:=aic_example_policies.ros.WaveArm 
+
+
+export RMW_IMPLEMENTATION=rmw_zenoh_cpp
+export ZENOH_CONFIG_OVERRIDE='transport/shared_memory/enabled=true;transport/shared_memory/transport_optimization/pool_size=536870912'
+
+
+
+Launches in Order
+
+distrobox enter --root aic_eval
+/entrypoint.sh ground_truth:=false start_aic_engine:=false spawn_task_board:=true nic_card_mount_0_present:=true nic_card_mount_1_present:=true sc_port_0_present:=true sc_port_1_present:=true
+pixi shell
+
+
+
+
+dino3 environment 
+
+
+
+################### dino v3 ####################
+
+eval "$(micromamba shell hook --shell bash)"
+micromamba activate dinov3
+
+pixi reinstall ros-kilted-my-policy-node
+pixi run ros2 run my_policy_node annotated_image_node      
+pixi run ros2 run aic_teleoperation cartesian_keyboard_teleop
+pixi run ros2 run my_policy_node annotated_image_node --ros-args \
+  -p min_detection_confidence:=0.75 \
+  -p min_bbox_width_px:=55 \
+  -p min_bbox_height_px:=24
+  
+distrobox enter --root aic_eval
+/entrypoint.sh ground_truth:=true start_aic_engine:=false spawn_task_board:=true nic_card_mount_0_present:=true nic_card_mount_1_present:=true sc_port_0_present:=true sc_port_1_present:=true 
+
+############## Grounded slam #####################
+
+conda activate grounded_sam2_cu128
+cd ~/Grounded-SAM-2
+
+export CUDA_HOME=/usr/local/cuda-12.8
+export PATH=$CUDA_HOME/bin:$PATH
+export LD_LIBRARY_PATH=$CUDA_HOME/lib64:$LD_LIBRARY_PATH
+
+pip install -U pip setuptools wheel ninja
+pip install -e ".[notebooks]"
+pip install --no-build-isolation -e grounding_dino
+
+### important for activating grounded slam
+export PYTHONPATH=~/Grounded-SAM-2:~/Grounded-SAM-2/.venv/lib/python3.12/site-packages:$PYTHONPATH
+python my_perception_node/launch/grounded_sam2_node.py
+
+
+
+################### pnp Solver #########################
+
+
+distrobox enter --root aic_eval
+/entrypoint.sh ground_truth:=false start_aic_engine:=false spawn_task_board:=true
+pixi run ros2 run aic_teleoperation cartesian_keyboard_teleop
+pixi run ros2 run port_orientation_test rect_pnp_node 
+
+
+pixi reinstall ros-kilted-my-policy-node
+
+ros2 launch port_orientation_test rect_pnp_node.launch.py
+
+pixi run launch-rect-pnp
+pixi run prefix-port-orientation
+
+pixi run bash -lc 'source install/setup.bash && ros2 launch port_orientation_test rect_pnp_node.launch.py'
+
+
+
+
+
+
+#################### cad match ##############
+
+
+distrobox enter --root aic_eval
+/entrypoint.sh ground_truth:=false start_aic_engine:=false spawn_task_board:=true nic_card_mount_0_present:=true nic_card_mount_1_present:=true nic_card_mount_2_present:=true nic_card_mount_3_present:=true nic_card_mount_4_present:=true sc_port_0_present:=true sc_port_1_present:=true
+pixi run ros2 run aic_teleoperation cartesian_keyboard_teleop
+
+pixi run python visp/script/ros_cad_pose_node.py \
+  --obj visp/obj/task.obj \
+  --image-topic /center_camera/image \
+  --camera-info-topic /center_camera/camera_info
+  
+  
+
+pixi reinstall ros-kilted-my-policy-node
+
+pixi run ros2 run aic_example_policies center_camera_black_white_node	
+pixi run ros2 run aic_example_policies cad_pose_camera_mux
+
+pixi run python visp/script/ros_cad_pose_node.py \
+  --obj visp/obj/task.obj \
+  --image-topic /cad_pose_mux/image \
+  --camera-info-topic /cad_pose_mux/camera_info
+
+pixi run ros2 run aic_example_policies cad_pose_search_signal
+
+
+pixi run ros2 run aic_example_policies center_camera_dark_search
+
+
+  
+ pixi run ros2 launch aic_example_policies cad_pose_camera_search.launch.py 
+######## yolo policy ################
+
+
+pixi run ros2 launch yolo_bringup yolo.launch.py \
+  use_tracking:=False \
+  model:=aic_example_policies/aic_example_policies/ros/yolo_policy/best.pt \
+  input_image_topic:=/center_camera/image_raw
+  
+pixi run python aic_example_policies/aic_example_policies/ros/compute_nic_point.py \
+  --detections-topic /yolo/detections \
+  --camera-info-topic /center_camera/camera_info \
+  --camera-frame center_camera/optical \
+  --target-frame task_board/nic_card_mount_0/sfp_port_1_link_entrance \
+  --class-name nic_port \
+  --timeout 60
+
+
+pixi run ros2 run aic_example_policies ik_cartesian_control
+
+
+
+pixi run ros2 run aic_example_policies ik_cartesian_control -- \
+  --relative 0 0 0.02 0 0 0
+

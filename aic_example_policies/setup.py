@@ -1,3 +1,6 @@
+import os
+from glob import glob
+
 from setuptools import find_packages, setup
 
 package_name = "aic_example_policies"
@@ -9,6 +12,7 @@ setup(
     data_files=[
         ("share/ament_index/resource_index/packages", ["resource/" + package_name]),
         ("share/" + package_name, ["package.xml"]),
+        (os.path.join("share", package_name, "launch"), glob("launch/*.launch.py")),
     ],
     install_requires=["setuptools"],
     zip_safe=True,
@@ -19,6 +23,15 @@ setup(
     extras_require={
         "test": [
             "pytest",
+        ],
+    },
+    entry_points={
+        "console_scripts": [
+            "cad_pose_camera_mux = aic_example_policies.ros.cad_pose_camera_mux:main",
+            "cad_pose_search_signal = aic_example_policies.ros.cad_pose_search_signal:main",
+            "center_camera_black_white_node = aic_example_policies.ros.center_camera_black_white_node:main",
+            "center_camera_dark_search = aic_example_policies.ros.center_camera_dark_search:main",
+            "center_camera_quadrant_direction = aic_example_policies.ros.center_camera_quadrant_direction:main",
         ],
     },
 )
