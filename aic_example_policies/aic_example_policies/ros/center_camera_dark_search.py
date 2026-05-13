@@ -21,6 +21,7 @@ import rclpy
 from aic_control_interfaces.msg import MotionUpdate, TargetMode, TrajectoryGenerationMode
 from aic_control_interfaces.srv import ChangeTargetMode
 from geometry_msgs.msg import PoseStamped, Twist, Vector3, Wrench
+from rclpy.duration import Duration
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
@@ -86,16 +87,22 @@ class CenterCameraDarkSearchNode(Node):
             self.declare_parameter("full_dark_fraction", 0.95).value
         )
         self.xy_velocity_gain = float(
-            self.declare_parameter("xy_velocity_gain", 0.2).value
+            self.declare_parameter("xy_velocity_gain", 0.4).value
         )
         self.min_xy_velocity = float(
-            self.declare_parameter("min_xy_velocity", 0.05).value
+            self.declare_parameter("min_xy_velocity", 0.1).value
         )
         self.max_xy_velocity = float(
-            self.declare_parameter("max_xy_velocity", 0.2).value
+            self.declare_parameter("max_xy_velocity", 0.4).value
         )
         self.full_dark_z_velocity = float(
             self.declare_parameter("full_dark_z_velocity", 0.02).value
+        )
+        self.cad_matched_z_velocity = float(
+            self.declare_parameter("cad_matched_z_velocity", -0.2).value
+        )
+        self.cad_matched_z_duration_sec = float(
+            self.declare_parameter("cad_matched_z_duration_sec", 1.0).value
         )
         self.publish_rate_hz = float(
             self.declare_parameter("publish_rate_hz", 20.0).value
@@ -103,7 +110,8 @@ class CenterCameraDarkSearchNode(Node):
 
         self.latest_image = None
         self.latest_camera_info = None
-        self.cad_pose_matched = False
+        self.state = "SEARCH"
+        self.retreat_start_time = None
         self.sent_stop = False
 
         self.command_pub = self.create_publisher(MotionUpdate, self.command_topic, 10)
@@ -137,10 +145,14 @@ class CenterCameraDarkSearchNode(Node):
         self.latest_camera_info = msg
 
     def pose_callback(self, _msg: PoseStamped):
-        self.cad_pose_matched = True
-        self.publish_motion_update(Twist())
-        self.sent_stop = True
-        self.get_logger().info("CAD pose matched; stopping dark-pixel search")
+        if self.state != "SEARCH":
+            return
+        self.state = "RETREAT_Z"
+        self.retreat_start_time = self.get_clock().now()
+        self.sent_stop = False
+        self.get_logger().info(
+            "CAD pose matched; stopping XY search and retreating in +Z"
+        )
 
     def request_cartesian_mode(self):
         if not self.change_target_mode_client.wait_for_service(timeout_sec=2.0):
@@ -167,7 +179,11 @@ class CenterCameraDarkSearchNode(Node):
                 throttle_duration_sec=2.0,
             )
 
-        if self.cad_pose_matched:
+        if self.state == "RETREAT_Z":
+            self.publish_retreat_command()
+            return
+
+        if self.state == "DONE":
             if not self.sent_stop:
                 self.publish_motion_update(Twist())
                 self.sent_stop = True
@@ -216,6 +232,24 @@ class CenterCameraDarkSearchNode(Node):
             f"{dark_fraction:.3f}, cmd=({twist.linear.x:.3f}, "
             f"{twist.linear.y:.3f}, {twist.linear.z:.3f})",
             throttle_duration_sec=1.0,
+        )
+        self.publish_motion_update(twist)
+
+    def publish_retreat_command(self):
+        elapsed = self.get_clock().now() - self.retreat_start_time
+        retreat_duration = Duration(seconds=self.cad_matched_z_duration_sec)
+        if elapsed >= retreat_duration:
+            self.state = "DONE"
+            self.publish_motion_update(Twist())
+            self.sent_stop = True
+            self.get_logger().info("CAD matched +Z retreat complete; stopping motion")
+            return
+
+        twist = Twist()
+        twist.linear.z = self.cad_matched_z_velocity
+        self.get_logger().info(
+            f"CAD matched retreat cmd=(0.000, 0.000, {twist.linear.z:.3f})",
+            throttle_duration_sec=0.5,
         )
         self.publish_motion_update(twist)
 

@@ -8,6 +8,8 @@ Use a separate terminal for each long-running process below.
 
 ```bash
 distrobox enter --root aic_eval
+```
+```bash
 /entrypoint.sh ground_truth:=false start_aic_engine:=false spawn_task_board:=true nic_card_mount_0_present:=true nic_card_mount_1_present:=true nic_card_mount_2_present:=true nic_card_mount_3_present:=true nic_card_mount_4_present:=true sc_port_0_present:=true sc_port_1_present:=true
 ```
 
