@@ -100,12 +100,8 @@ pixi run python visp/script/ros_cad_pose_node.py \
   --obj visp/obj/task.obj \
   --image-topic /center_camera/image \
   --camera-info-topic /center_camera/camera_info
-  
-  
 
-pixi reinstall ros-kilted-my-policy-node
 
-pixi run ros2 run aic_example_policies center_camera_black_white_node	
 pixi run ros2 run aic_example_policies cad_pose_camera_mux
 
 pixi run python visp/script/ros_cad_pose_node.py \
@@ -113,7 +109,22 @@ pixi run python visp/script/ros_cad_pose_node.py \
   --image-topic /cad_pose_mux/image \
   --camera-info-topic /cad_pose_mux/camera_info
 
-pixi run ros2 run aic_example_policies cad_pose_search_signal
+pixi reinstall ros-kilted-my-policy-node
+
+
+
+
+
+pixi run ros2 run aic_example_policies ros_cad_match_pose_node -- \
+  --obj visp/obj/task.obj \
+  --image-topic /center_camera/image \
+  --camera-info-topic /center_camera/camera_info
+
+
+pixi run ros2 run aic_example_policies center_camera_black_white_node	
+
+
+
 
 
 pixi run ros2 run aic_example_policies center_camera_dark_search

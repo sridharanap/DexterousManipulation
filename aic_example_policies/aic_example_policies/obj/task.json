@@ -1,0 +1,78 @@
+{
+  "camera": {
+    "intrinsics": {
+      "model": "perspectiveWithoutDistortion",
+      "px": 1810.5263157894738,
+      "py": 1810.5263157894738,
+      "u0": 755.0,
+      "v0": 665.0
+    },
+    "height": 1330,
+    "width": 1510
+  },
+  "vvs": {
+    "gain": 0.8,
+    "maxIterations": 10,
+    "mu": 0.01,
+    "muIterFactor": 0.1,
+    "convergenceThreshold": 0.0001
+  },
+  "model": "/home/deepak/visp/obj/task.obj",
+  "silhouetteExtractionSettings": {
+    "threshold": {
+      "type": "relative",
+      "value": 0.1
+    },
+    "sampling": {
+      "samplingRate": 1,
+      "numPoints": 512,
+      "reusePreviousPoints": true
+    }
+  },
+  "mask": {
+    "type": "histogram",
+    "bins": 32,
+    "objectUpdateRate": 0.1,
+    "backgroundUpdateRate": 0.1,
+    "maxDepthError": 0.01,
+    "computeOnlyOnBoundingBox": false
+  },
+  "drift": {
+    "type": "probabilistic",
+    "colorUpdateRate": 0.25,
+    "initialColorSigma": 25.0,
+    "depthSigma": 0.025,
+    "filteringMaxDistance": 0.001,
+    "minDistanceNewPoints": 0.005
+  },
+  "features": [
+    {
+      "type": "silhouetteColor",
+      "weight": 0.15,
+      "useMask": true,
+      "minMaskConfidence": 0.8,
+      "ccd": {
+        "h": 32,
+        "delta_h": 2,
+        "min_h": 16
+      }
+    },
+    {
+      "type": "klt",
+      "weight": 1.0,
+      "useMask": true,
+      "minMaskConfidence": 0.5,
+      "maxReprojectionErrorPixels": 5.0,
+      "newPointsMinPixelDistance": 4,
+      "minimumNumPoints": 20,
+      "blockSize": 5,
+      "useHarris": true,
+      "harris": 0.05,
+      "maxFeatures": 500,
+      "minDistance": 5.0,
+      "pyramidLevels": 3,
+      "quality": 0.01,
+      "windowSize": 5
+    }
+  ]
+}

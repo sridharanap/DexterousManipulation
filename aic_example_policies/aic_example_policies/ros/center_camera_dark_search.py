@@ -20,12 +20,12 @@ import numpy as np
 import rclpy
 from aic_control_interfaces.msg import MotionUpdate, TargetMode, TrajectoryGenerationMode
 from aic_control_interfaces.srv import ChangeTargetMode
-from geometry_msgs.msg import Twist, Vector3, Wrench
+from geometry_msgs.msg import PoseStamped, Twist, Vector3, Wrench
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import CameraInfo, Image
-from std_msgs.msg import Bool, Float32
+from std_msgs.msg import Float32
 
 
 def image_msg_to_gray(msg: Image) -> np.ndarray:
@@ -68,9 +68,7 @@ class CenterCameraDarkSearchNode(Node):
         self.camera_info_topic = self.declare_parameter(
             "camera_info_topic", "/center_camera/camera_info"
         ).value
-        self.target_visible_topic = self.declare_parameter(
-            "target_visible_topic", "/cad_pose/target_visible"
-        ).value
+        self.pose_topic = self.declare_parameter("pose_topic", "/cad_pose/pose").value
         self.dark_fraction_topic = self.declare_parameter(
             "dark_fraction_topic", "/center_camera/dark_fraction"
         ).value
@@ -105,7 +103,7 @@ class CenterCameraDarkSearchNode(Node):
 
         self.latest_image = None
         self.latest_camera_info = None
-        self.target_visible = False
+        self.cad_pose_matched = False
         self.sent_stop = False
 
         self.command_pub = self.create_publisher(MotionUpdate, self.command_topic, 10)
@@ -124,9 +122,7 @@ class CenterCameraDarkSearchNode(Node):
             self.camera_info_callback,
             qos_profile_sensor_data,
         )
-        self.create_subscription(
-            Bool, self.target_visible_topic, self.target_visible_callback, 10
-        )
+        self.create_subscription(PoseStamped, self.pose_topic, self.pose_callback, 10)
         self.timer = self.create_timer(1.0 / self.publish_rate_hz, self.publish_command)
 
         self.get_logger().info(
@@ -140,14 +136,11 @@ class CenterCameraDarkSearchNode(Node):
     def camera_info_callback(self, msg: CameraInfo):
         self.latest_camera_info = msg
 
-    def target_visible_callback(self, msg: Bool):
-        self.target_visible = msg.data
-        if self.target_visible:
-            self.publish_motion_update(Twist())
-            self.sent_stop = True
-            self.get_logger().info("Target visible; stopping dark-pixel search")
-        else:
-            self.sent_stop = False
+    def pose_callback(self, _msg: PoseStamped):
+        self.cad_pose_matched = True
+        self.publish_motion_update(Twist())
+        self.sent_stop = True
+        self.get_logger().info("CAD pose matched; stopping dark-pixel search")
 
     def request_cartesian_mode(self):
         if not self.change_target_mode_client.wait_for_service(timeout_sec=2.0):
@@ -174,7 +167,7 @@ class CenterCameraDarkSearchNode(Node):
                 throttle_duration_sec=2.0,
             )
 
-        if self.target_visible:
+        if self.cad_pose_matched:
             if not self.sent_stop:
                 self.publish_motion_update(Twist())
                 self.sent_stop = True

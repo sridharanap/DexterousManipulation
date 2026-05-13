@@ -13,8 +13,10 @@ setup(
         ("share/ament_index/resource_index/packages", ["resource/" + package_name]),
         ("share/" + package_name, ["package.xml"]),
         (os.path.join("share", package_name, "launch"), glob("launch/*.launch.py")),
+        (os.path.join("share", package_name, "obj"), glob("aic_example_policies/obj/*")),
     ],
     install_requires=["setuptools"],
+    package_data={"aic_example_policies": ["obj/*"]},
     zip_safe=True,
     maintainer="Morgan Quigley",
     maintainer_email="morganquigley@intrinsic.ai",
@@ -28,10 +30,10 @@ setup(
     entry_points={
         "console_scripts": [
             "cad_pose_camera_mux = aic_example_policies.ros.cad_pose_camera_mux:main",
-            "cad_pose_search_signal = aic_example_policies.ros.cad_pose_search_signal:main",
             "center_camera_black_white_node = aic_example_policies.ros.center_camera_black_white_node:main",
             "center_camera_dark_search = aic_example_policies.ros.center_camera_dark_search:main",
             "center_camera_quadrant_direction = aic_example_policies.ros.center_camera_quadrant_direction:main",
+            "ros_cad_match_pose_node = aic_example_policies.ros.ros_cad_match_pose_node:main",
         ],
     },
 )

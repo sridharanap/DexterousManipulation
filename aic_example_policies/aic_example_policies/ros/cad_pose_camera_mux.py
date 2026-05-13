@@ -17,10 +17,11 @@
 #
 
 import rclpy
+from geometry_msgs.msg import PoseStamped
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from sensor_msgs.msg import CameraInfo, Image
-from std_msgs.msg import Bool, String
+from std_msgs.msg import String
 
 
 class CadPoseCameraMuxNode(Node):
@@ -58,9 +59,7 @@ class CadPoseCameraMuxNode(Node):
         self.output_camera_info_topic = self.declare_parameter(
             "output_camera_info_topic", "/cad_pose_mux/camera_info"
         ).value
-        self.target_visible_topic = self.declare_parameter(
-            "target_visible_topic", "/cad_pose/target_visible"
-        ).value
+        self.pose_topic = self.declare_parameter("pose_topic", "/cad_pose/pose").value
         self.selected_camera_topic = self.declare_parameter(
             "selected_camera_topic", "/cad_pose_mux/selected_camera"
         ).value
@@ -111,9 +110,7 @@ class CadPoseCameraMuxNode(Node):
                 10,
             )
 
-        self.create_subscription(
-            Bool, self.target_visible_topic, self.target_visible_callback, 10
-        )
+        self.create_subscription(PoseStamped, self.pose_topic, self.pose_callback, 10)
         self.timer = self.create_timer(1.0 / self.switch_rate_hz, self.publish_next)
 
         self.get_logger().info(
@@ -127,17 +124,14 @@ class CadPoseCameraMuxNode(Node):
     def camera_info_callback(self, index: int, msg: CameraInfo):
         self.latest_camera_infos[index] = msg
 
-    def target_visible_callback(self, msg: Bool):
-        if msg.data and not self.locked:
+    def pose_callback(self, _msg: PoseStamped):
+        if not self.locked:
             if self.last_published_index is not None:
                 self.active_index = self.last_published_index
             self.locked = True
             self.get_logger().info(
                 f"Locking CAD pose input to {self.camera_names[self.active_index]} camera"
             )
-        elif not msg.data and self.locked:
-            self.locked = False
-            self.get_logger().info("Unlocking CAD pose input; resuming camera search")
 
     def publish_next(self):
         for _ in range(len(self.camera_names)):

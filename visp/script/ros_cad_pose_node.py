@@ -107,12 +107,13 @@ def rotation_matrix_to_quaternion(rotation: np.ndarray):
 def pose_result_to_msg(result, header) -> PoseStamped:
     rotation, _ = cv2.Rodrigues(result["rvec"])
     qx, qy, qz, qw = rotation_matrix_to_quaternion(rotation)
+    tvec = np.asarray(result["tvec"], dtype=float).reshape(-1)
 
     msg = PoseStamped()
     msg.header = header
-    msg.pose.position.x = float(result["tvec"][0])
-    msg.pose.position.y = float(result["tvec"][1])
-    msg.pose.position.z = float(result["tvec"][2])
+    msg.pose.position.x = float(tvec[0])
+    msg.pose.position.y = float(tvec[1])
+    msg.pose.position.z = float(tvec[2])
     msg.pose.orientation.x = float(qx)
     msg.pose.orientation.y = float(qy)
     msg.pose.orientation.z = float(qz)
@@ -122,7 +123,7 @@ def pose_result_to_msg(result, header) -> PoseStamped:
 
 class CadPoseNode(Node):
     def __init__(self, args):
-        super().__init__("cad_pose_node")
+        super().__init__(getattr(args, "node_name", "cad_pose_node"))
         self.max_homography_error = args.max_homography_error
         self.max_magenta_error = args.max_magenta_error
         self.max_edge_score = args.max_edge_score
@@ -191,6 +192,14 @@ class CadPoseNode(Node):
                 "tvec": pose_result["tvec"],
             }
             self.pose_pub.publish(pose_result_to_msg(pose_result, msg.header))
+            self.get_logger().info(
+                "CAD pose matched: "
+                f"homography={pose_result['homography_error']:.3f}, "
+                f"magenta={pose_result['magenta_error']:.3f}, "
+                f"edge={pose_result['edge_score']:.3f}; "
+                f"magenta pixels={magenta_pixels}",
+                throttle_duration_sec=1.0,
+            )
             overlay = build_overlay(
                 frame_bgr,
                 self.vertices,
@@ -228,6 +237,7 @@ def parse_hsv_triplet(value: str):
 
 def main():
     parser = argparse.ArgumentParser(description="Publish CAD pose and overlay from a ROS2 camera image topic.")
+    parser.add_argument("--node-name", default="cad_pose_node")
     parser.add_argument("--obj", type=Path, required=True, help="Path to the OBJ mesh")
     parser.add_argument("--image-topic", default="/center_camera/image")
     parser.add_argument("--camera-info-topic", default="/center_camera/camera_info")
