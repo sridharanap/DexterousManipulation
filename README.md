@@ -13,6 +13,8 @@ distrobox enter --root aic_eval
 
 ### Terminal 2: Run CAD match pose node
 
+Uses CAD model matching on the center camera stream and publishes the estimated pose.
+
 ```bash
 pixi run ros2 run aic_example_policies ros_cad_match_pose_node -- \
    --obj visp/obj/task.obj \
@@ -22,11 +24,15 @@ pixi run ros2 run aic_example_policies ros_cad_match_pose_node -- \
 
 ### Terminal 3: Run center camera black/white node
 
+Applies a black/white preprocessing filter to improve visual contrast before downstream search.
+
 ```bash
 pixi run ros2 run aic_example_policies center_camera_black_white_node
 ```
 
 ### Terminal 4: Run dark search node
+
+Runs the dark-region search logic that uses the processed camera feed to detect target search cues.
 
 ```bash
 pixi run ros2 run aic_example_policies center_camera_dark_search
