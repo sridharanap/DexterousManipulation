@@ -25,6 +25,7 @@ setup(
         "console_scripts": [
             "ik_cartesian_control = aic_example_policies.ros.ik_cartesian_control:main",
             "compute_nic_point = aic_example_policies.ros.compute_nic_point:main",
+            "compute_all_sc_points = aic_example_policies.ros.compute_all_sc_points:main",
         ],
     },
 )
