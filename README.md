@@ -1,5 +1,50 @@
 # AI for Industry Challenge Toolkit
 
+## Launching order
+
+Use a separate terminal for each long-running process below.
+
+### Terminal 1: Start evaluation container
+
+```bash
+distrobox enter --root aic_eval
+/entrypoint.sh ground_truth:=false start_aic_engine:=false spawn_task_board:=true nic_card_mount_0_present:=true nic_card_mount_1_present:=true nic_card_mount_2_present:=true nic_card_mount_3_present:=true nic_card_mount_4_present:=true sc_port_0_present:=true sc_port_1_present:=true
+```
+
+### Terminal 2: Run CAD match pose node
+
+```bash
+pixi run ros2 run aic_example_policies ros_cad_match_pose_node -- \
+   --obj visp/obj/task.obj \
+   --image-topic /center_camera/image \
+   --camera-info-topic /center_camera/camera_info
+```
+
+### Terminal 3: Run center camera black/white node
+
+```bash
+pixi run ros2 run aic_example_policies center_camera_black_white_node
+```
+
+### Terminal 4: Run dark search node
+
+```bash
+pixi run ros2 run aic_example_policies center_camera_dark_search
+```
+
+### Terminal 5: Run teleoperation, if need for debuging
+
+```bash
+pixi run ros2 run aic_teleoperation cartesian_keyboard_teleop
+```
+
+
+
+
+
+
+
+
 [![build](https://github.com/intrinsic-dev/aic/actions/workflows/build.yml/badge.svg)](https://github.com/intrinsic-dev/aic/actions/workflows/build.yml)
 [![style](https://github.com/intrinsic-dev/aic/actions/workflows/style.yml/badge.svg)](https://github.com/intrinsic-dev/aic/actions/workflows/style.yml)
 

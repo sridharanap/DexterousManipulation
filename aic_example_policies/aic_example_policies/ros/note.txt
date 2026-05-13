@@ -114,20 +114,18 @@ pixi reinstall ros-kilted-my-policy-node
 
 
 
+distrobox enter --root aic_eval
+/entrypoint.sh ground_truth:=false start_aic_engine:=false spawn_task_board:=true nic_card_mount_0_present:=true nic_card_mount_1_present:=true nic_card_mount_2_present:=true nic_card_mount_3_present:=true nic_card_mount_4_present:=true sc_port_0_present:=true sc_port_1_present:=true
 
 pixi run ros2 run aic_example_policies ros_cad_match_pose_node -- \
   --obj visp/obj/task.obj \
   --image-topic /center_camera/image \
   --camera-info-topic /center_camera/camera_info
 
-
 pixi run ros2 run aic_example_policies center_camera_black_white_node	
-
-
-
-
-
 pixi run ros2 run aic_example_policies center_camera_dark_search
+
+pixi run ros2 run aic_teleoperation cartesian_keyboard_teleop
 
 
   
