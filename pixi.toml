@@ -10,6 +10,9 @@ preview = ["pixi-build"]
 [target.linux-64.dependencies]
 evdev = ">=1.9.2,<2"
 
+[target.linux-64.pypi-dependencies]
+ruckig = "==0.17.3"
+
 [dependencies]
 isort = "==5.13.2"                                                                     # version bundled by the vscode extension
 json5 = ">=0.13.0,<0.14"                                                               # version bundled by the vscode extension
