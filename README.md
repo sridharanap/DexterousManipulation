@@ -32,9 +32,9 @@ Applies a black/white preprocessing filter to improve visual contrast before dow
 pixi run ros2 run aic_example_policies center_camera_black_white_node
 ```
 
-### Terminal 4: Run dark search node
+### Terminal 4: Dark search node - heading and auto-position based on pixel values
 
-Runs the dark-region search logic that uses the processed camera feed to detect target search cues.
+Takes the black/white image from Terminal 3, analyzes pixel values to detect dark target regions, and automatically computes the heading and position needed for robot movement.
 
 ```bash
 pixi run ros2 run aic_example_policies center_camera_dark_search
