@@ -38,6 +38,15 @@ ros-kilted-std-msgs = "*"                                                       
 ros-kilted-std-srvs = "*"
 ros-kilted-tf2-ros-py = "*"
 setuptools = ">=71.0.0,<81.0.0"                                                        # required by lerobot==0.4.3
+ros-kilted-ament-index-python = "*"
+ros-kilted-cv-bridge = "*"
+ros-kilted-launch = "*"
+ros-kilted-launch-ros = "*"
+ros-kilted-message-filters = "*"
+ros-kilted-rosidl-default-generators = "*"
+ros-kilted-rosidl-default-runtime = "*"
+ros-kilted-visualization-msgs = "*"
+ros-kilted-rqt-graph = ">=1.7.1,<2"
 
 [pypi-dependencies]
 huggingface-hub = { version = "~=1.7" }
@@ -47,6 +56,7 @@ lerobot_teleoperator_devices = { git = "https://github.com/koonpeng/lerobot-ros"
 mujoco = "==3.5.0"
 pynput = ">=1.7.6,<2"
 pyspacemouse = ">=2.0.0, <3"
+ultralytics = "==8.4.6"
 
 [activation]
 scripts = ["pixi_env_setup.sh"]

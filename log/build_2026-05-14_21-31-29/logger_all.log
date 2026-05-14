@@ -1,0 +1,197 @@
+[0.151s] DEBUG:colcon:Command line arguments: ['/usr/bin/colcon', 'build', '--symlink-install', '--packages-select', 'yolo_msgs', 'yolo_ros', 'yolo_bringup', '--base-paths', 'yolo_ros']
+[0.151s] DEBUG:colcon:Parsed command line arguments: Namespace(log_base=None, log_level=None, verb_name='build', build_base='build', install_base='install', merge_install=False, symlink_install=True, test_result_base=None, continue_on_error=False, executor='parallel', parallel_workers=16, event_handlers=None, ignore_user_meta=False, metas=['./colcon.meta'], base_paths=['yolo_ros'], packages_ignore=None, packages_ignore_regex=None, paths=None, packages_up_to=None, packages_up_to_regex=None, packages_above=None, packages_above_and_dependencies=None, packages_above_depth=None, packages_select_by_dep=None, packages_skip_by_dep=None, packages_skip_up_to=None, packages_select_build_failed=False, packages_skip_build_finished=False, packages_select_test_failures=False, packages_skip_test_passed=False, packages_select=['yolo_msgs', 'yolo_ros', 'yolo_bringup'], packages_skip=None, packages_select_regex=None, packages_skip_regex=None, packages_start=None, packages_end=None, allow_overriding=[], cmake_args=None, cmake_target=None, cmake_target_skip_unavailable=False, cmake_clean_cache=False, cmake_clean_first=False, cmake_force_configure=False, ament_cmake_args=None, catkin_cmake_args=None, catkin_skip_building_tests=False, mixin_files=None, mixin=None, verb_parser=<colcon_mixin.mixin.mixin_argument.MixinArgumentDecorator object at 0x7c2e191f4a70>, verb_extension=<colcon_core.verb.build.BuildVerb object at 0x7c2e191f4200>, main=<bound method BuildVerb.main of <colcon_core.verb.build.BuildVerb object at 0x7c2e191f4200>>, mixin_verb=('build',))
+[0.208s] Level 1:colcon.colcon_core.package_discovery:discover_packages(colcon_meta) check parameters
+[0.208s] Level 1:colcon.colcon_core.package_discovery:discover_packages(recursive) check parameters
+[0.208s] Level 1:colcon.colcon_core.package_discovery:discover_packages(ignore) check parameters
+[0.208s] Level 1:colcon.colcon_core.package_discovery:discover_packages(path) check parameters
+[0.208s] Level 1:colcon.colcon_core.package_discovery:discover_packages(recursive) discover
+[0.208s] INFO:colcon.colcon_core.package_discovery:Crawling recursively for packages in '/home/sridhar/ws_aic/src/DexterousManipulation/yolo_ros'
+[0.208s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros) by extensions ['ignore', 'ignore_ament_install']
+[0.208s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros) by extension 'ignore'
+[0.208s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros) by extension 'ignore_ament_install'
+[0.208s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros) by extensions ['colcon_pkg']
+[0.209s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros) by extension 'colcon_pkg'
+[0.209s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros) by extensions ['colcon_meta']
+[0.209s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros) by extension 'colcon_meta'
+[0.209s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros) by extensions ['ros']
+[0.209s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros) by extension 'ros'
+[0.239s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros) by extensions ['cmake', 'python']
+[0.239s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros) by extension 'cmake'
+[0.239s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros) by extension 'python'
+[0.239s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros) by extensions ['python_setup_py']
+[0.239s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros) by extension 'python_setup_py'
+[0.239s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/docs) by extensions ['ignore', 'ignore_ament_install']
+[0.239s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/docs) by extension 'ignore'
+[0.239s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/docs) by extension 'ignore_ament_install'
+[0.239s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/docs) by extensions ['colcon_pkg']
+[0.239s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/docs) by extension 'colcon_pkg'
+[0.239s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/docs) by extensions ['colcon_meta']
+[0.239s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/docs) by extension 'colcon_meta'
+[0.239s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/docs) by extensions ['ros']
+[0.239s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/docs) by extension 'ros'
+[0.239s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/docs) by extensions ['cmake', 'python']
+[0.239s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/docs) by extension 'cmake'
+[0.239s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/docs) by extension 'python'
+[0.239s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/docs) by extensions ['python_setup_py']
+[0.239s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/docs) by extension 'python_setup_py'
+[0.239s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/yolo_bringup) by extensions ['ignore', 'ignore_ament_install']
+[0.240s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/yolo_bringup) by extension 'ignore'
+[0.240s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/yolo_bringup) by extension 'ignore_ament_install'
+[0.240s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/yolo_bringup) by extensions ['colcon_pkg']
+[0.240s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/yolo_bringup) by extension 'colcon_pkg'
+[0.240s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/yolo_bringup) by extensions ['colcon_meta']
+[0.240s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/yolo_bringup) by extension 'colcon_meta'
+[0.240s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/yolo_bringup) by extensions ['ros']
+[0.240s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/yolo_bringup) by extension 'ros'
+[0.242s] DEBUG:colcon.colcon_core.package_identification:Package 'yolo_ros/yolo_bringup' with type 'ros.ament_cmake' and name 'yolo_bringup'
+[0.242s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/yolo_msgs) by extensions ['ignore', 'ignore_ament_install']
+[0.242s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/yolo_msgs) by extension 'ignore'
+[0.242s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/yolo_msgs) by extension 'ignore_ament_install'
+[0.242s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/yolo_msgs) by extensions ['colcon_pkg']
+[0.242s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/yolo_msgs) by extension 'colcon_pkg'
+[0.242s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/yolo_msgs) by extensions ['colcon_meta']
+[0.242s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/yolo_msgs) by extension 'colcon_meta'
+[0.242s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/yolo_msgs) by extensions ['ros']
+[0.242s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/yolo_msgs) by extension 'ros'
+[0.243s] DEBUG:colcon.colcon_core.package_identification:Package 'yolo_ros/yolo_msgs' with type 'ros.ament_cmake' and name 'yolo_msgs'
+[0.243s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/yolo_ros) by extensions ['ignore', 'ignore_ament_install']
+[0.243s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/yolo_ros) by extension 'ignore'
+[0.243s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/yolo_ros) by extension 'ignore_ament_install'
+[0.243s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/yolo_ros) by extensions ['colcon_pkg']
+[0.243s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/yolo_ros) by extension 'colcon_pkg'
+[0.243s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/yolo_ros) by extensions ['colcon_meta']
+[0.243s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/yolo_ros) by extension 'colcon_meta'
+[0.243s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/yolo_ros) by extensions ['ros']
+[0.243s] Level 1:colcon.colcon_core.package_identification:_identify(yolo_ros/yolo_ros) by extension 'ros'
+[0.244s] DEBUG:colcon.colcon_core.package_identification:Package 'yolo_ros/yolo_ros' with type 'ros.ament_python' and name 'yolo_ros'
+[0.244s] Level 1:colcon.colcon_core.package_discovery:discover_packages(recursive) using defaults
+[0.261s] Level 1:colcon.colcon_core.package_discovery:discover_packages(prefix_path) check parameters
+[0.261s] Level 1:colcon.colcon_core.package_discovery:discover_packages(prefix_path) discover
+[0.264s] DEBUG:colcon.colcon_installed_package_information.package_discovery:Found 248 installed packages in /opt/ros/kilted
+[0.265s] DEBUG:colcon.colcon_installed_package_information.package_discovery:Found 186 installed packages in /home/sridhar/ws_aic/src/DexterousManipulation/.pixi/envs/default
+[0.273s] Level 1:colcon.colcon_core.package_discovery:discover_packages(prefix_path) using defaults
+[0.320s] Level 5:colcon.colcon_core.verb:set package 'yolo_msgs' build argument 'cmake_args' from command line to 'None'
+[0.320s] Level 5:colcon.colcon_core.verb:set package 'yolo_msgs' build argument 'cmake_target' from command line to 'None'
+[0.320s] Level 5:colcon.colcon_core.verb:set package 'yolo_msgs' build argument 'cmake_target_skip_unavailable' from command line to 'False'
+[0.320s] Level 5:colcon.colcon_core.verb:set package 'yolo_msgs' build argument 'cmake_clean_cache' from command line to 'False'
+[0.320s] Level 5:colcon.colcon_core.verb:set package 'yolo_msgs' build argument 'cmake_clean_first' from command line to 'False'
+[0.320s] Level 5:colcon.colcon_core.verb:set package 'yolo_msgs' build argument 'cmake_force_configure' from command line to 'False'
+[0.320s] Level 5:colcon.colcon_core.verb:set package 'yolo_msgs' build argument 'ament_cmake_args' from command line to 'None'
+[0.320s] Level 5:colcon.colcon_core.verb:set package 'yolo_msgs' build argument 'catkin_cmake_args' from command line to 'None'
+[0.320s] Level 5:colcon.colcon_core.verb:set package 'yolo_msgs' build argument 'catkin_skip_building_tests' from command line to 'False'
+[0.320s] DEBUG:colcon.colcon_core.verb:Building package 'yolo_msgs' with the following arguments: {'ament_cmake_args': None, 'build_base': '/home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_msgs', 'catkin_cmake_args': None, 'catkin_skip_building_tests': False, 'cmake_args': None, 'cmake_clean_cache': False, 'cmake_clean_first': False, 'cmake_force_configure': False, 'cmake_target': None, 'cmake_target_skip_unavailable': False, 'install_base': '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs', 'merge_install': False, 'path': '/home/sridhar/ws_aic/src/DexterousManipulation/yolo_ros/yolo_msgs', 'symlink_install': True, 'test_result_base': None}
+[0.321s] Level 5:colcon.colcon_core.verb:set package 'yolo_ros' build argument 'cmake_args' from command line to 'None'
+[0.321s] Level 5:colcon.colcon_core.verb:set package 'yolo_ros' build argument 'cmake_target' from command line to 'None'
+[0.321s] Level 5:colcon.colcon_core.verb:set package 'yolo_ros' build argument 'cmake_target_skip_unavailable' from command line to 'False'
+[0.321s] Level 5:colcon.colcon_core.verb:set package 'yolo_ros' build argument 'cmake_clean_cache' from command line to 'False'
+[0.321s] Level 5:colcon.colcon_core.verb:set package 'yolo_ros' build argument 'cmake_clean_first' from command line to 'False'
+[0.321s] Level 5:colcon.colcon_core.verb:set package 'yolo_ros' build argument 'cmake_force_configure' from command line to 'False'
+[0.321s] Level 5:colcon.colcon_core.verb:set package 'yolo_ros' build argument 'ament_cmake_args' from command line to 'None'
+[0.321s] Level 5:colcon.colcon_core.verb:set package 'yolo_ros' build argument 'catkin_cmake_args' from command line to 'None'
+[0.321s] Level 5:colcon.colcon_core.verb:set package 'yolo_ros' build argument 'catkin_skip_building_tests' from command line to 'False'
+[0.321s] DEBUG:colcon.colcon_core.verb:Building package 'yolo_ros' with the following arguments: {'ament_cmake_args': None, 'build_base': '/home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_ros', 'catkin_cmake_args': None, 'catkin_skip_building_tests': False, 'cmake_args': None, 'cmake_clean_cache': False, 'cmake_clean_first': False, 'cmake_force_configure': False, 'cmake_target': None, 'cmake_target_skip_unavailable': False, 'install_base': '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_ros', 'merge_install': False, 'path': '/home/sridhar/ws_aic/src/DexterousManipulation/yolo_ros/yolo_ros', 'symlink_install': True, 'test_result_base': None}
+[0.321s] Level 5:colcon.colcon_core.verb:set package 'yolo_bringup' build argument 'cmake_args' from command line to 'None'
+[0.321s] Level 5:colcon.colcon_core.verb:set package 'yolo_bringup' build argument 'cmake_target' from command line to 'None'
+[0.321s] Level 5:colcon.colcon_core.verb:set package 'yolo_bringup' build argument 'cmake_target_skip_unavailable' from command line to 'False'
+[0.321s] Level 5:colcon.colcon_core.verb:set package 'yolo_bringup' build argument 'cmake_clean_cache' from command line to 'False'
+[0.321s] Level 5:colcon.colcon_core.verb:set package 'yolo_bringup' build argument 'cmake_clean_first' from command line to 'False'
+[0.321s] Level 5:colcon.colcon_core.verb:set package 'yolo_bringup' build argument 'cmake_force_configure' from command line to 'False'
+[0.321s] Level 5:colcon.colcon_core.verb:set package 'yolo_bringup' build argument 'ament_cmake_args' from command line to 'None'
+[0.321s] Level 5:colcon.colcon_core.verb:set package 'yolo_bringup' build argument 'catkin_cmake_args' from command line to 'None'
+[0.321s] Level 5:colcon.colcon_core.verb:set package 'yolo_bringup' build argument 'catkin_skip_building_tests' from command line to 'False'
+[0.321s] DEBUG:colcon.colcon_core.verb:Building package 'yolo_bringup' with the following arguments: {'ament_cmake_args': None, 'build_base': '/home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_bringup', 'catkin_cmake_args': None, 'catkin_skip_building_tests': False, 'cmake_args': None, 'cmake_clean_cache': False, 'cmake_clean_first': False, 'cmake_force_configure': False, 'cmake_target': None, 'cmake_target_skip_unavailable': False, 'install_base': '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_bringup', 'merge_install': False, 'path': '/home/sridhar/ws_aic/src/DexterousManipulation/yolo_ros/yolo_bringup', 'symlink_install': True, 'test_result_base': None}
+[0.321s] INFO:colcon.colcon_core.executor:Executing jobs using 'parallel' executor
+[0.322s] DEBUG:colcon.colcon_parallel_executor.executor.parallel:run_until_complete
+[0.322s] INFO:colcon.colcon_ros.task.ament_cmake.build:Building ROS package in '/home/sridhar/ws_aic/src/DexterousManipulation/yolo_ros/yolo_msgs' with build type 'ament_cmake'
+[0.322s] INFO:colcon.colcon_cmake.task.cmake.build:Building CMake package in '/home/sridhar/ws_aic/src/DexterousManipulation/yolo_ros/yolo_msgs'
+[0.325s] INFO:colcon.colcon_core.plugin_system:Skipping extension 'colcon_core.shell.bat': Not used on non-Windows systems
+[0.325s] INFO:colcon.colcon_core.shell:Skip shell extension 'powershell' for command environment: Not usable outside of PowerShell
+[0.325s] DEBUG:colcon.colcon_core.shell:Skip shell extension 'dsv' for command environment
+[0.333s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoking command in '/home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_msgs': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/kilted:/home/sridhar/ws_aic/src/DexterousManipulation/.pixi/envs/default DEBUGINFOD_URLS=https://debuginfod.ubuntu.com PIXI_PROMPT=(aic) /home/sridhar/ws_aic/src/DexterousManipulation/.pixi/envs/default/bin/cmake /home/sridhar/ws_aic/src/DexterousManipulation/yolo_ros/yolo_msgs -DAMENT_CMAKE_SYMLINK_INSTALL=1 -DCMAKE_INSTALL_PREFIX=/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs
+[3.767s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoked command in '/home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_msgs' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/kilted:/home/sridhar/ws_aic/src/DexterousManipulation/.pixi/envs/default DEBUGINFOD_URLS=https://debuginfod.ubuntu.com PIXI_PROMPT=(aic) /home/sridhar/ws_aic/src/DexterousManipulation/.pixi/envs/default/bin/cmake /home/sridhar/ws_aic/src/DexterousManipulation/yolo_ros/yolo_msgs -DAMENT_CMAKE_SYMLINK_INSTALL=1 -DCMAKE_INSTALL_PREFIX=/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs
+[3.768s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoking command in '/home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_msgs': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/kilted:/home/sridhar/ws_aic/src/DexterousManipulation/.pixi/envs/default DEBUGINFOD_URLS=https://debuginfod.ubuntu.com PIXI_PROMPT=(aic) /home/sridhar/ws_aic/src/DexterousManipulation/.pixi/envs/default/bin/cmake --build /home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_msgs -- -j16 -l16
+[10.820s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoked command in '/home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_msgs' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/kilted:/home/sridhar/ws_aic/src/DexterousManipulation/.pixi/envs/default DEBUGINFOD_URLS=https://debuginfod.ubuntu.com PIXI_PROMPT=(aic) /home/sridhar/ws_aic/src/DexterousManipulation/.pixi/envs/default/bin/cmake --build /home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_msgs -- -j16 -l16
+[10.959s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoking command in '/home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_msgs': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/kilted:/home/sridhar/ws_aic/src/DexterousManipulation/.pixi/envs/default DEBUGINFOD_URLS=https://debuginfod.ubuntu.com PIXI_PROMPT=(aic) /home/sridhar/ws_aic/src/DexterousManipulation/.pixi/envs/default/bin/cmake --install /home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_msgs
+[12.104s] Level 1:colcon.colcon_core.environment:create_environment_scripts_only(yolo_msgs)
+[12.105s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoked command in '/home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_msgs' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/kilted:/home/sridhar/ws_aic/src/DexterousManipulation/.pixi/envs/default DEBUGINFOD_URLS=https://debuginfod.ubuntu.com PIXI_PROMPT=(aic) /home/sridhar/ws_aic/src/DexterousManipulation/.pixi/envs/default/bin/cmake --install /home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_msgs
+[12.108s] Level 1:colcon.colcon_core.environment:checking '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs' for CMake module files
+[12.109s] Level 1:colcon.colcon_core.environment:checking '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs' for CMake config files
+[12.110s] Level 1:colcon.colcon_core.shell:create_environment_hook('yolo_msgs', 'cmake_prefix_path')
+[12.110s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/hook/cmake_prefix_path.ps1'
+[12.111s] INFO:colcon.colcon_core.shell:Creating environment descriptor '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/hook/cmake_prefix_path.dsv'
+[12.111s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/hook/cmake_prefix_path.sh'
+[12.112s] Level 1:colcon.colcon_core.environment:checking '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/lib'
+[12.112s] Level 1:colcon.colcon_core.shell:create_environment_hook('yolo_msgs', 'ld_library_path_lib')
+[12.112s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/hook/ld_library_path_lib.ps1'
+[12.113s] INFO:colcon.colcon_core.shell:Creating environment descriptor '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/hook/ld_library_path_lib.dsv'
+[12.113s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/hook/ld_library_path_lib.sh'
+[12.113s] Level 1:colcon.colcon_core.environment:checking '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/bin'
+[12.113s] Level 1:colcon.colcon_core.environment:checking '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/lib/pkgconfig/yolo_msgs.pc'
+[12.113s] Level 1:colcon.colcon_core.environment:checking '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/lib/python3.12/site-packages'
+[12.113s] Level 1:colcon.colcon_core.shell:create_environment_hook('yolo_msgs', 'pythonpath')
+[12.114s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/hook/pythonpath.ps1'
+[12.114s] INFO:colcon.colcon_core.shell:Creating environment descriptor '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/hook/pythonpath.dsv'
+[12.114s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/hook/pythonpath.sh'
+[12.115s] Level 1:colcon.colcon_core.environment:checking '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/bin'
+[12.115s] INFO:colcon.colcon_core.shell:Creating package script '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/package.ps1'
+[12.115s] INFO:colcon.colcon_core.shell:Creating package descriptor '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/package.dsv'
+[12.116s] INFO:colcon.colcon_core.shell:Creating package script '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/package.sh'
+[12.117s] INFO:colcon.colcon_core.shell:Creating package script '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/package.bash'
+[12.117s] INFO:colcon.colcon_core.shell:Creating package script '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/package.zsh'
+[12.118s] Level 1:colcon.colcon_core.environment:create_file_with_runtime_dependencies(/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/colcon-core/packages/yolo_msgs)
+[12.119s] Level 1:colcon.colcon_core.environment:create_environment_scripts_only(yolo_msgs)
+[12.119s] Level 1:colcon.colcon_core.environment:checking '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs' for CMake module files
+[12.119s] Level 1:colcon.colcon_core.environment:checking '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs' for CMake config files
+[12.121s] Level 1:colcon.colcon_core.shell:create_environment_hook('yolo_msgs', 'cmake_prefix_path')
+[12.121s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/hook/cmake_prefix_path.ps1'
+[12.121s] INFO:colcon.colcon_core.shell:Creating environment descriptor '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/hook/cmake_prefix_path.dsv'
+[12.122s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/hook/cmake_prefix_path.sh'
+[12.122s] Level 1:colcon.colcon_core.environment:checking '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/lib'
+[12.122s] Level 1:colcon.colcon_core.shell:create_environment_hook('yolo_msgs', 'ld_library_path_lib')
+[12.123s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/hook/ld_library_path_lib.ps1'
+[12.123s] INFO:colcon.colcon_core.shell:Creating environment descriptor '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/hook/ld_library_path_lib.dsv'
+[12.123s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/hook/ld_library_path_lib.sh'
+[12.124s] Level 1:colcon.colcon_core.environment:checking '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/bin'
+[12.124s] Level 1:colcon.colcon_core.environment:checking '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/lib/pkgconfig/yolo_msgs.pc'
+[12.124s] Level 1:colcon.colcon_core.environment:checking '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/lib/python3.12/site-packages'
+[12.124s] Level 1:colcon.colcon_core.shell:create_environment_hook('yolo_msgs', 'pythonpath')
+[12.124s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/hook/pythonpath.ps1'
+[12.124s] INFO:colcon.colcon_core.shell:Creating environment descriptor '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/hook/pythonpath.dsv'
+[12.125s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/hook/pythonpath.sh'
+[12.125s] Level 1:colcon.colcon_core.environment:checking '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/bin'
+[12.125s] INFO:colcon.colcon_core.shell:Creating package script '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/package.ps1'
+[12.126s] INFO:colcon.colcon_core.shell:Creating package descriptor '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/package.dsv'
+[12.126s] INFO:colcon.colcon_core.shell:Creating package script '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/package.sh'
+[12.126s] INFO:colcon.colcon_core.shell:Creating package script '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/package.bash'
+[12.127s] INFO:colcon.colcon_core.shell:Creating package script '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/yolo_msgs/package.zsh'
+[12.127s] Level 1:colcon.colcon_core.environment:create_file_with_runtime_dependencies(/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/share/colcon-core/packages/yolo_msgs)
+[12.127s] INFO:colcon.colcon_ros.task.ament_python.build:Building ROS package in '/home/sridhar/ws_aic/src/DexterousManipulation/yolo_ros/yolo_ros' with build type 'ament_python'
+[12.127s] Level 1:colcon.colcon_core.shell:create_environment_hook('yolo_ros', 'ament_prefix_path')
+[12.128s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_ros/share/yolo_ros/hook/ament_prefix_path.ps1'
+[12.128s] INFO:colcon.colcon_core.shell:Creating environment descriptor '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_ros/share/yolo_ros/hook/ament_prefix_path.dsv'
+[12.129s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_ros/share/yolo_ros/hook/ament_prefix_path.sh'
+[12.129s] INFO:colcon.colcon_core.shell:Skip shell extension 'powershell' for command environment: Not usable outside of PowerShell
+[12.129s] DEBUG:colcon.colcon_core.shell:Skip shell extension 'dsv' for command environment
+[12.374s] INFO:colcon.colcon_core.task.python.build:Building Python package in '/home/sridhar/ws_aic/src/DexterousManipulation/yolo_ros/yolo_ros'
+[12.374s] INFO:colcon.colcon_core.shell:Skip shell extension 'powershell' for command environment: Not usable outside of PowerShell
+[12.374s] DEBUG:colcon.colcon_core.shell:Skip shell extension 'dsv' for command environment
+[12.977s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoking command in '/home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_ros': AMENT_PREFIX_PATH=/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs:${AMENT_PREFIX_PATH} CMAKE_PREFIX_PATH=/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs:${CMAKE_PREFIX_PATH} DEBUGINFOD_URLS=https://debuginfod.ubuntu.com LD_LIBRARY_PATH=/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/lib:${LD_LIBRARY_PATH} PIXI_PROMPT=(aic) PYTHONPATH=/home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_ros/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_ros/lib/python3.12/site-packages:/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/lib/python3.12/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py develop --editable --build-directory /home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_ros/build --no-deps symlink_data
+[13.236s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoked command in '/home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_ros' returned '1': AMENT_PREFIX_PATH=/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs:${AMENT_PREFIX_PATH} CMAKE_PREFIX_PATH=/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs:${CMAKE_PREFIX_PATH} DEBUGINFOD_URLS=https://debuginfod.ubuntu.com LD_LIBRARY_PATH=/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/lib:${LD_LIBRARY_PATH} PIXI_PROMPT=(aic) PYTHONPATH=/home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_ros/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_ros/lib/python3.12/site-packages:/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/lib/python3.12/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py develop --editable --build-directory /home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_ros/build --no-deps symlink_data
+[13.245s] DEBUG:colcon.colcon_parallel_executor.executor.parallel:closing loop
+[13.246s] DEBUG:colcon.colcon_parallel_executor.executor.parallel:loop closed
+[13.246s] DEBUG:colcon.colcon_parallel_executor.executor.parallel:run_until_complete finished with '1'
+[13.246s] DEBUG:colcon.colcon_core.event_reactor:joining thread
+[13.255s] INFO:colcon.colcon_core.plugin_system:Skipping extension 'colcon_notification.desktop_notification.terminal_notifier': Not used on non-Darwin systems
+[13.256s] INFO:colcon.colcon_core.plugin_system:Skipping extension 'colcon_notification.desktop_notification.win32': Not used on non-Windows systems
+[13.256s] INFO:colcon.colcon_notification.desktop_notification:Sending desktop notification using 'notify2'
+[13.305s] DEBUG:colcon.colcon_core.event_reactor:joined thread
+[13.306s] INFO:colcon.colcon_core.shell:Creating prefix script '/home/sridhar/ws_aic/src/DexterousManipulation/install/local_setup.ps1'
+[13.307s] INFO:colcon.colcon_core.shell:Creating prefix util module '/home/sridhar/ws_aic/src/DexterousManipulation/install/_local_setup_util_ps1.py'
+[13.308s] INFO:colcon.colcon_core.shell:Creating prefix chain script '/home/sridhar/ws_aic/src/DexterousManipulation/install/setup.ps1'
+[13.309s] INFO:colcon.colcon_core.shell:Creating prefix script '/home/sridhar/ws_aic/src/DexterousManipulation/install/local_setup.sh'
+[13.310s] INFO:colcon.colcon_core.shell:Creating prefix util module '/home/sridhar/ws_aic/src/DexterousManipulation/install/_local_setup_util_sh.py'
+[13.310s] INFO:colcon.colcon_core.shell:Creating prefix chain script '/home/sridhar/ws_aic/src/DexterousManipulation/install/setup.sh'
+[13.311s] INFO:colcon.colcon_core.shell:Creating prefix script '/home/sridhar/ws_aic/src/DexterousManipulation/install/local_setup.bash'
+[13.312s] INFO:colcon.colcon_core.shell:Creating prefix chain script '/home/sridhar/ws_aic/src/DexterousManipulation/install/setup.bash'
+[13.331s] INFO:colcon.colcon_core.shell:Creating prefix script '/home/sridhar/ws_aic/src/DexterousManipulation/install/local_setup.zsh'
+[13.332s] INFO:colcon.colcon_core.shell:Creating prefix chain script '/home/sridhar/ws_aic/src/DexterousManipulation/install/setup.zsh'

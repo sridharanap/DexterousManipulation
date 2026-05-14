@@ -1,0 +1,1 @@
+/home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_msgs/rosidl_generator_c/yolo_msgs/msg/detail/pose2_d__struct.h

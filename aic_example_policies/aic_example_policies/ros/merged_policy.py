@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 import math
 
 import numpy as np
@@ -9,8 +10,45 @@ from rclpy.duration import Duration
 from sensor_msgs.msg import Image
 from std_msgs.msg import Header
 from tf2_ros import TransformException
+from transforms3d.quaternions import mat2quat, quat2mat
 
 from .controller import controller
+
+DETECTION_MSG = None
+try:
+    from yolo_msgs.msg import DetectionArray  # type: ignore
+
+    DETECTION_MSG = DetectionArray
+except Exception:
+    try:
+        from vision_msgs.msg import Detection2DArray as DetectionArray  # type: ignore
+
+        DETECTION_MSG = DetectionArray
+    except Exception:
+        DETECTION_MSG = None
+
+
+@dataclass
+class DetectionCenter:
+    u: float
+    v: float
+    class_name: str
+    score: float
+    width: float
+    height: float
+
+
+@dataclass
+class PortDetectionCandidate:
+    class_name: str
+    score: float
+    width: float
+    height: float
+    u: float
+    v: float
+    point_camera: tuple[float, float, float]
+    point_base: tuple[float, float, float]
+
 
 class merged_policy(controller):
     """Hybrid policy:
@@ -101,6 +139,81 @@ class merged_policy(controller):
                 "merged_policy_search_max_z_velocity", 0.20
             ).value
         )
+        self._search_controlled_frame = str(
+            parent_node.declare_parameter(
+                "merged_policy_search_controlled_frame", "center_camera/optical"
+            ).value
+        )
+        self._search_reference_frame = str(
+            parent_node.declare_parameter(
+                "merged_policy_search_reference_frame", self._BASE_FRAME
+            ).value
+        )
+        self._search_orientation_velocity_gain = float(
+            parent_node.declare_parameter(
+                "merged_policy_search_orientation_velocity_gain", 2.0
+            ).value
+        )
+        self._search_min_angular_velocity = float(
+            parent_node.declare_parameter(
+                "merged_policy_search_min_angular_velocity", 0.05
+            ).value
+        )
+        self._search_max_angular_velocity = float(
+            parent_node.declare_parameter(
+                "merged_policy_search_max_angular_velocity", 0.50
+            ).value
+        )
+        self._search_orientation_tolerance_rad = float(
+            parent_node.declare_parameter(
+                "merged_policy_search_orientation_tolerance_rad", 0.08
+            ).value
+        )
+        self._detections_topic = str(
+            parent_node.declare_parameter(
+                "merged_policy_detections_topic", "/yolo/detections"
+            ).value
+        )
+        self._detection_min_score = float(
+            parent_node.declare_parameter(
+                "merged_policy_detection_min_score", 0.10
+            ).value
+        )
+        self._detection_freshness_sec = float(
+            parent_node.declare_parameter(
+                "merged_policy_detection_freshness_sec", 1.0
+            ).value
+        )
+        self._nic_detection_class_name = str(
+            parent_node.declare_parameter(
+                "merged_policy_nic_detection_class_name", "nic_port"
+            ).value
+        )
+        self._sc_detection_class_name = str(
+            parent_node.declare_parameter(
+                "merged_policy_sc_detection_class_name", "sc_port"
+            ).value
+        )
+        self._search_camera_frame = str(
+            parent_node.declare_parameter(
+                "merged_policy_search_camera_frame", "center_camera/optical"
+            ).value
+        )
+        self._nic_port_height_base = float(
+            parent_node.declare_parameter(
+                "merged_policy_nic_port_height_base", 0.017
+            ).value
+        )
+        self._sc_port_height_base = float(
+            parent_node.declare_parameter(
+                "merged_policy_sc_port_height_base", 0.0165
+            ).value
+        )
+        self._require_target_detection_before_staging = bool(
+            parent_node.declare_parameter(
+                "merged_policy_require_target_detection_before_staging", False
+            ).value
+        )
         self._search_stiffness = self._declare_six_vector(
             parent_node,
             "merged_policy_search_stiffness",
@@ -130,6 +243,11 @@ class merged_policy(controller):
         self._cad_pose_msg: PoseStamped | None = None
         self._cad_pose_receive_time = None
         self._cad_pose_sequence = 0
+        self._latest_detections: list[DetectionCenter] = []
+        self._latest_detection_receive_time = None
+        self._latest_target_candidates: list[PortDetectionCandidate] = []
+        self._last_candidate_update_time = None
+        self._active_detection_class_name: str | None = None
 
         self._parent_node.create_subscription(
             PoseStamped,
@@ -137,11 +255,27 @@ class merged_policy(controller):
             self._cad_pose_callback,
             10,
         )
+        if DETECTION_MSG is None:
+            self.get_logger().warn(
+                "Could not import detection message type for YOLO detections. "
+                "Target port detections will be disabled."
+            )
+        else:
+            self._parent_node.create_subscription(
+                DETECTION_MSG,
+                self._detections_topic,
+                self._detections_callback,
+                10,
+            )
 
     def _cad_pose_callback(self, msg: PoseStamped) -> None:
         self._cad_pose_msg = msg
         self._cad_pose_receive_time = self.time_now()
         self._cad_pose_sequence += 1
+
+    def _detections_callback(self, msg) -> None:
+        self._latest_detections = self._extract_detection_centers(msg)
+        self._latest_detection_receive_time = self.time_now()
 
     def _image_msg_to_gray(self, msg: Image) -> np.ndarray:
         channels_by_encoding = {
@@ -215,23 +349,248 @@ class merged_policy(controller):
             return float(math.copysign(self._search_min_z_velocity, velocity))
         return velocity
 
+    def _scale_search_angular_velocity(self, angular_velocity: np.ndarray) -> np.ndarray:
+        magnitude = float(np.linalg.norm(angular_velocity))
+        if magnitude <= self._EPS:
+            return np.zeros(3, dtype=float)
+        if magnitude > self._search_max_angular_velocity:
+            angular_velocity = angular_velocity * (
+                self._search_max_angular_velocity / magnitude
+            )
+            magnitude = self._search_max_angular_velocity
+        if magnitude < self._search_min_angular_velocity:
+            angular_velocity = angular_velocity * (
+                self._search_min_angular_velocity / max(magnitude, self._EPS)
+            )
+        return angular_velocity
+
     def _rotate_tcp_linear_velocity_to_base(
         self,
         observation,
         tcp_linear_velocity: np.ndarray,
     ) -> np.ndarray:
-        q = observation.controller_state.tcp_pose.orientation
-        x, y, z, w = float(q.x), float(q.y), float(q.z), float(q.w)
+        rot = quat2mat(self._quat_from_pose(observation.controller_state.tcp_pose))
+        return rot @ tcp_linear_velocity
 
-        rot = np.array(
-            [
-                [1.0 - 2.0 * (y * y + z * z), 2.0 * (x * y - z * w), 2.0 * (x * z + y * w)],
-                [2.0 * (x * y + z * w), 1.0 - 2.0 * (x * x + z * z), 2.0 * (y * z - x * w)],
-                [2.0 * (x * z - y * w), 2.0 * (y * z + x * w), 1.0 - 2.0 * (x * x + y * y)],
-            ],
+    def _build_topdown_tcp_quaternion(self):
+        tcp_to_controlled = self._lookup_transform(
+            "gripper/tcp",
+            self._search_controlled_frame,
+        )
+        r_tcp_controlled = quat2mat(
+            self._quat_from_transform(tcp_to_controlled.transform)
+        )
+
+        if self._search_reference_frame == self._BASE_FRAME:
+            r_base_reference = np.eye(3, dtype=float)
+        else:
+            base_to_reference = self._lookup_transform(
+                self._BASE_FRAME,
+                self._search_reference_frame,
+            )
+            r_base_reference = quat2mat(
+                self._quat_from_transform(base_to_reference.transform)
+            )
+
+        x_ref = r_base_reference[:, 0]
+        x_ref = x_ref / max(np.linalg.norm(x_ref), self._EPS)
+        z_ref = r_base_reference[:, 2]
+        z_ref = z_ref / max(np.linalg.norm(z_ref), self._EPS)
+
+        z_des = -z_ref
+        x_temp = x_ref - np.dot(x_ref, z_des) * z_des
+        if np.linalg.norm(x_temp) < 1e-8:
+            x_temp = np.array([1.0, 0.0, 0.0], dtype=float)
+            x_temp = x_temp - np.dot(x_temp, z_des) * z_des
+        x_des = x_temp / max(np.linalg.norm(x_temp), self._EPS)
+        y_des = np.cross(z_des, x_des)
+        y_des = y_des / max(np.linalg.norm(y_des), self._EPS)
+
+        r_base_controlled_desired = np.column_stack((x_des, y_des, z_des))
+        r_base_tcp_desired = r_base_controlled_desired @ r_tcp_controlled.T
+        return self._quat_normalize(mat2quat(r_base_tcp_desired))
+
+    def _build_search_angular_velocity_base(self, observation) -> np.ndarray:
+        desired_quat = self._build_topdown_tcp_quaternion()
+        measured_quat = self._quat_from_pose(observation.controller_state.tcp_pose)
+        q_error = self._quat_multiply(
+            desired_quat,
+            self._quat_conjugate(measured_quat),
+        )
+        rotvec_error = np.asarray(self._quat_log_map(q_error), dtype=float)
+        orientation_error_angle = float(np.linalg.norm(rotvec_error))
+        if orientation_error_angle <= self._search_orientation_tolerance_rad:
+            return np.zeros(3, dtype=float)
+
+        rotvec_rate = (
+            self._search_orientation_velocity_gain * rotvec_error
+        )
+        angular_velocity = self._rotation_vector_rate_to_angular_velocity(
+            rotvec_error,
+            rotvec_rate,
+        )
+        return self._scale_search_angular_velocity(angular_velocity)
+
+    def _extract_detection_centers(self, msg) -> list[DetectionCenter]:
+        detections: list[DetectionCenter] = []
+        for det in getattr(msg, "detections", []):
+            class_name = str(getattr(det, "class_name", ""))
+            score = float(getattr(det, "score", 0.0))
+
+            if (not class_name or score <= 0.0) and hasattr(det, "results"):
+                results = getattr(det, "results", [])
+                if results:
+                    hypothesis = getattr(results[0], "hypothesis", results[0])
+                    class_name = str(getattr(hypothesis, "class_id", class_name))
+                    score = float(getattr(hypothesis, "score", score))
+
+            bbox = getattr(det, "bbox", None)
+            if bbox is None:
+                continue
+
+            center = getattr(bbox, "center", None)
+            size = getattr(bbox, "size", None)
+            if center is None or size is None:
+                continue
+
+            if hasattr(center, "position"):
+                u = float(center.position.x)
+                v = float(center.position.y)
+            else:
+                u = float(getattr(center, "x", 0.0))
+                v = float(getattr(center, "y", 0.0))
+
+            width = float(getattr(size, "x", getattr(bbox, "size_x", 0.0)))
+            height = float(getattr(size, "y", getattr(bbox, "size_y", 0.0)))
+            detections.append(
+                DetectionCenter(
+                    u=u,
+                    v=v,
+                    class_name=class_name,
+                    score=score,
+                    width=width,
+                    height=height,
+                )
+            )
+        return detections
+
+    def _task_detection_spec(self, task) -> tuple[str, float]:
+        port_name = str(getattr(task, "port_name", ""))
+        port_type = str(getattr(task, "port_type", "")).lower()
+        target_module_name = str(getattr(task, "target_module_name", ""))
+
+        if port_name.startswith("sc_port") or port_type.startswith("sc"):
+            return self._sc_detection_class_name, self._sc_port_height_base
+        if target_module_name.startswith("sc_port"):
+            return self._sc_detection_class_name, self._sc_port_height_base
+        return self._nic_detection_class_name, self._nic_port_height_base
+
+    def _camera_frame_for_observation(self, observation) -> str:
+        header = getattr(observation.center_camera_info, "header", None)
+        frame_id = getattr(header, "frame_id", "")
+        return str(frame_id) if frame_id else self._search_camera_frame
+
+    def _compute_common_detection_depth(
+        self,
+        camera_frame: str,
+        port_height_base: float,
+    ) -> tuple[np.ndarray, np.ndarray, float]:
+        camera_in_base = self._lookup_transform(self._BASE_FRAME, camera_frame)
+        translation = camera_in_base.transform.translation
+        rotation = camera_in_base.transform.rotation
+        base_to_camera_translation = np.array(
+            [translation.x, translation.y, translation.z],
             dtype=float,
         )
-        return rot @ tcp_linear_velocity
+        base_to_camera_rotation = quat2mat(
+            self._quat_normalize(
+                (rotation.w, rotation.x, rotation.y, rotation.z)
+            )
+        )
+        common_depth = float(base_to_camera_translation[2] - port_height_base)
+        if common_depth <= 0.0:
+            raise ValueError(
+                f"Computed non-positive common depth {common_depth:.6f} for "
+                f"camera frame {camera_frame} and port height {port_height_base:.6f}"
+            )
+        return base_to_camera_translation, base_to_camera_rotation, common_depth
+
+    def _update_target_detection_candidates(self, observation, task) -> None:
+        if self._latest_detection_receive_time is None:
+            return
+
+        expected_class_name, port_height_base = self._task_detection_spec(task)
+        self._active_detection_class_name = expected_class_name
+        detection_age = self.time_now() - self._latest_detection_receive_time
+        if detection_age > Duration(seconds=self._detection_freshness_sec):
+            self._latest_target_candidates = []
+            return
+
+        detections = [
+            det
+            for det in self._latest_detections
+            if det.class_name == expected_class_name
+            and det.score >= self._detection_min_score
+        ]
+        if not detections:
+            self._latest_target_candidates = []
+            return
+
+        cam = observation.center_camera_info
+        fx = float(cam.k[0])
+        fy = float(cam.k[4])
+        cx = float(cam.k[2])
+        cy = float(cam.k[5])
+        if min(abs(fx), abs(fy)) <= self._EPS:
+            self.get_logger().warn(
+                "Center camera intrinsics are invalid for port detection backprojection",
+                throttle_duration_sec=1.0,
+            )
+            return
+
+        camera_frame = self._camera_frame_for_observation(observation)
+        base_to_camera_translation, base_to_camera_rotation, common_depth = (
+            self._compute_common_detection_depth(
+                camera_frame=camera_frame,
+                port_height_base=port_height_base,
+            )
+        )
+
+        candidates: list[PortDetectionCandidate] = []
+        for det in sorted(detections, key=lambda item: item.score, reverse=True):
+            x = (det.u - cx) * common_depth / fx
+            y = (det.v - cy) * common_depth / fy
+            point_camera = np.array([x, y, common_depth], dtype=float)
+            point_base = (base_to_camera_rotation @ point_camera) + base_to_camera_translation
+            candidates.append(
+                PortDetectionCandidate(
+                    class_name=det.class_name,
+                    score=det.score,
+                    width=det.width,
+                    height=det.height,
+                    u=det.u,
+                    v=det.v,
+                    point_camera=(
+                        float(point_camera[0]),
+                        float(point_camera[1]),
+                        float(point_camera[2]),
+                    ),
+                    point_base=(
+                        float(point_base[0]),
+                        float(point_base[1]),
+                        float(point_base[2]),
+                    ),
+                )
+            )
+
+        self._latest_target_candidates = candidates
+        self._last_candidate_update_time = self.time_now()
+
+    def _has_recent_target_candidates(self) -> bool:
+        if not self._latest_target_candidates or self._last_candidate_update_time is None:
+            return False
+        age = self.time_now() - self._last_candidate_update_time
+        return age <= Duration(seconds=self._detection_freshness_sec)
 
     def _build_search_linear_velocity_base(self, observation) -> np.ndarray:
         tcp_linear_velocity = np.zeros(3, dtype=float)
@@ -268,7 +627,12 @@ class merged_policy(controller):
         base_linear_velocity[2] = base_z_velocity
         return base_linear_velocity
 
-    def _publish_search_velocity_target(self, move_robot, base_linear_velocity: np.ndarray) -> None:
+    def _publish_search_velocity_target(
+        self,
+        move_robot,
+        base_linear_velocity: np.ndarray,
+        base_angular_velocity: np.ndarray,
+    ) -> None:
         motion_update = MotionUpdate(
             header=Header(
                 frame_id=self._BASE_FRAME,
@@ -280,7 +644,11 @@ class merged_policy(controller):
                     y=float(base_linear_velocity[1]),
                     z=float(base_linear_velocity[2]),
                 ),
-                angular=Vector3(x=0.0, y=0.0, z=0.0),
+                angular=Vector3(
+                    x=float(base_angular_velocity[0]),
+                    y=float(base_angular_velocity[1]),
+                    z=float(base_angular_velocity[2]),
+                ),
             ),
             target_stiffness=np.diag(self._search_stiffness).flatten().tolist(),
             target_damping=np.diag(self._search_damping).flatten().tolist(),
@@ -296,7 +664,11 @@ class merged_policy(controller):
         move_robot(motion_update=motion_update)
 
     def _stop_search_motion(self, move_robot) -> None:
-        self._publish_search_velocity_target(move_robot, np.zeros(3, dtype=float))
+        self._publish_search_velocity_target(
+            move_robot,
+            np.zeros(3, dtype=float),
+            np.zeros(3, dtype=float),
+        )
 
     def _wait_for_search_stop(
         self,
@@ -402,15 +774,41 @@ class merged_policy(controller):
                 self._stop_search_motion(move_robot)
                 return False
 
+            try:
+                self._update_target_detection_candidates(observation, self._task)
+            except (TransformException, ValueError) as exc:
+                self.get_logger().warn(str(exc), throttle_duration_sec=1.0)
+
             if self._has_recent_cad_match(start_sequence):
-                self.get_logger().info(
-                    "CAD match acquired; stopping clearance search and waiting for "
-                    "near-zero TCP velocity before GT staging"
-                )
-                return self._wait_for_search_stop(
-                    get_observation=get_observation,
-                    move_robot=move_robot,
-                )
+                if (
+                    self._require_target_detection_before_staging
+                    and not self._has_recent_target_candidates()
+                ):
+                    self.get_logger().info(
+                        "CAD match acquired, but waiting for target-class detections "
+                        f"for {self._active_detection_class_name}"
+                    )
+                else:
+                    if not self._has_recent_target_candidates():
+                        self.get_logger().warn(
+                            "CAD match acquired without fresh target-class detections; "
+                            "continuing to GT staging using the existing fallback path"
+                        )
+                    else:
+                        top_candidate = self._latest_target_candidates[0]
+                        self.get_logger().info(
+                            "CAD match acquired with target detection "
+                            f"{top_candidate.class_name} score={top_candidate.score:.3f} "
+                            f"base_point={top_candidate.point_base}"
+                        )
+                    self.get_logger().info(
+                        "Stopping clearance search and waiting for near-zero TCP "
+                        "velocity before GT staging"
+                    )
+                    return self._wait_for_search_stop(
+                        get_observation=get_observation,
+                        move_robot=move_robot,
+                    )
 
             try:
                 base_linear_velocity = self._build_search_linear_velocity_base(observation)
@@ -421,7 +819,19 @@ class merged_policy(controller):
                 z_error = self._clearance_search_height_z - current_z
                 base_linear_velocity[2] = self._scale_search_z_velocity(z_error)
 
-            self._publish_search_velocity_target(move_robot, base_linear_velocity)
+            try:
+                base_angular_velocity = self._build_search_angular_velocity_base(
+                    observation
+                )
+            except TransformException as exc:
+                self.get_logger().warn(str(exc), throttle_duration_sec=1.0)
+                base_angular_velocity = np.zeros(3, dtype=float)
+
+            self._publish_search_velocity_target(
+                move_robot,
+                base_linear_velocity,
+                base_angular_velocity,
+            )
             self.sleep_for(sleep_period)
 
         self._stop_search_motion(move_robot)
@@ -438,7 +848,12 @@ class merged_policy(controller):
         send_feedback,
     ) -> bool:
         self._task = task
+        self._active_detection_class_name = self._task_detection_spec(task)[0]
         self.get_logger().info(f"merged_policy.insert_cable() task: {task}")
+        self.get_logger().info(
+            f"Using target detection class '{self._active_detection_class_name}' "
+            "during clearance"
+        )
         self._start_run_artifacts(task)
         success = False
 

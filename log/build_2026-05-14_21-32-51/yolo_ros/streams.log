@@ -1,0 +1,45 @@
+[0.831s] Invoking command in '/home/sridhar/ws_aic/src/DexterousManipulation/yolo_ros/yolo_ros': AMENT_PREFIX_PATH=/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs:${AMENT_PREFIX_PATH} CMAKE_PREFIX_PATH=/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs:${CMAKE_PREFIX_PATH} DEBUGINFOD_URLS=https://debuginfod.ubuntu.com LD_LIBRARY_PATH=/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/lib:${LD_LIBRARY_PATH} PIXI_PROMPT=(aic) PYTHONPATH=/home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_ros/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_ros/lib/python3.12/site-packages:/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/lib/python3.12/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py egg_info --egg-base ../../build/yolo_ros build --build-base /home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_ros/build install --record /home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_ros/install.log --single-version-externally-managed install_data
+[1.167s] running egg_info
+[1.191s] creating ../../build/yolo_ros/yolo_ros.egg-info
+[1.192s] writing ../../build/yolo_ros/yolo_ros.egg-info/PKG-INFO
+[1.192s] writing dependency_links to ../../build/yolo_ros/yolo_ros.egg-info/dependency_links.txt
+[1.192s] writing entry points to ../../build/yolo_ros/yolo_ros.egg-info/entry_points.txt
+[1.192s] writing requirements to ../../build/yolo_ros/yolo_ros.egg-info/requires.txt
+[1.192s] writing top-level names to ../../build/yolo_ros/yolo_ros.egg-info/top_level.txt
+[1.193s] writing manifest file '../../build/yolo_ros/yolo_ros.egg-info/SOURCES.txt'
+[1.246s] reading manifest file '../../build/yolo_ros/yolo_ros.egg-info/SOURCES.txt'
+[1.247s] writing manifest file '../../build/yolo_ros/yolo_ros.egg-info/SOURCES.txt'
+[1.247s] running build
+[1.247s] running build_py
+[1.247s] creating /home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_ros/build/lib/yolo_ros
+[1.247s] copying yolo_ros/__init__.py -> /home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_ros/build/lib/yolo_ros
+[1.247s] copying yolo_ros/detect_3d_node.py -> /home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_ros/build/lib/yolo_ros
+[1.247s] copying yolo_ros/tracking_node.py -> /home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_ros/build/lib/yolo_ros
+[1.248s] copying yolo_ros/yolo_node.py -> /home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_ros/build/lib/yolo_ros
+[1.248s] copying yolo_ros/debug_node.py -> /home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_ros/build/lib/yolo_ros
+[1.248s] running install
+[1.252s] running install_lib
+[1.276s] creating /home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_ros/lib/python3.12/site-packages/yolo_ros
+[1.276s] copying /home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_ros/build/lib/yolo_ros/__init__.py -> /home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_ros/lib/python3.12/site-packages/yolo_ros
+[1.276s] copying /home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_ros/build/lib/yolo_ros/detect_3d_node.py -> /home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_ros/lib/python3.12/site-packages/yolo_ros
+[1.277s] copying /home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_ros/build/lib/yolo_ros/tracking_node.py -> /home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_ros/lib/python3.12/site-packages/yolo_ros
+[1.277s] copying /home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_ros/build/lib/yolo_ros/yolo_node.py -> /home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_ros/lib/python3.12/site-packages/yolo_ros
+[1.277s] copying /home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_ros/build/lib/yolo_ros/debug_node.py -> /home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_ros/lib/python3.12/site-packages/yolo_ros
+[1.277s] byte-compiling /home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_ros/lib/python3.12/site-packages/yolo_ros/__init__.py to __init__.cpython-312.pyc
+[1.277s] byte-compiling /home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_ros/lib/python3.12/site-packages/yolo_ros/detect_3d_node.py to detect_3d_node.cpython-312.pyc
+[1.284s] byte-compiling /home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_ros/lib/python3.12/site-packages/yolo_ros/tracking_node.py to tracking_node.cpython-312.pyc
+[1.285s] byte-compiling /home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_ros/lib/python3.12/site-packages/yolo_ros/yolo_node.py to yolo_node.cpython-312.pyc
+[1.287s] byte-compiling /home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_ros/lib/python3.12/site-packages/yolo_ros/debug_node.py to debug_node.cpython-312.pyc
+[1.289s] running install_data
+[1.289s] creating /home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_ros/share/ament_index/resource_index/packages
+[1.289s] copying resource/yolo_ros -> /home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_ros/share/ament_index/resource_index/packages
+[1.289s] copying package.xml -> /home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_ros/share/yolo_ros
+[1.289s] running install_egg_info
+[1.319s] Copying ../../build/yolo_ros/yolo_ros.egg-info to /home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_ros/lib/python3.12/site-packages/yolo_ros-0.0.0-py3.12.egg-info
+[1.320s] running install_scripts
+[1.382s] Installing debug_node script to /home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_ros/lib/yolo_ros
+[1.382s] Installing detect_3d_node script to /home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_ros/lib/yolo_ros
+[1.382s] Installing tracking_node script to /home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_ros/lib/yolo_ros
+[1.382s] Installing yolo_node script to /home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_ros/lib/yolo_ros
+[1.383s] writing list of installed files to '/home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_ros/install.log'
+[1.414s] Invoked command in '/home/sridhar/ws_aic/src/DexterousManipulation/yolo_ros/yolo_ros' returned '0': AMENT_PREFIX_PATH=/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs:${AMENT_PREFIX_PATH} CMAKE_PREFIX_PATH=/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs:${CMAKE_PREFIX_PATH} DEBUGINFOD_URLS=https://debuginfod.ubuntu.com LD_LIBRARY_PATH=/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/lib:${LD_LIBRARY_PATH} PIXI_PROMPT=(aic) PYTHONPATH=/home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_ros/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_ros/lib/python3.12/site-packages:/home/sridhar/ws_aic/src/DexterousManipulation/install/yolo_msgs/lib/python3.12/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py egg_info --egg-base ../../build/yolo_ros build --build-base /home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_ros/build install --record /home/sridhar/ws_aic/src/DexterousManipulation/build/yolo_ros/install.log --single-version-externally-managed install_data
