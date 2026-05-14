@@ -309,6 +309,7 @@ class CheatInsertionActionSC(ActionTerm):
         # Advance phase counters
         self._step_counter += 1
 
+
     # ----------------------------------------- geometry initialisation --
 
     def _init_geometry(self, env_ids: torch.Tensor):
@@ -324,37 +325,52 @@ class CheatInsertionActionSC(ActionTerm):
         wrist_pos_w = robot.data.body_pos_w[env_ids, self._wrist_body_id]
         wrist_quat_w = robot.data.body_quat_w[env_ids, self._wrist_body_id]
 
-        # Port pose from USD stage (local offset relative to nic_card root)
-        # We compute this once and cache it, then combine with current physics root
-        if not hasattr(self, "_port_local_pos_b"):
-            stage = sim_utils.get_current_stage()
-            local_pos_list, local_quat_list = [], []
-            for env_i in range(self.num_envs):
-                nic_prim = stage.GetPrimAtPath(f"/World/envs/env_{env_i}/{self.cfg.port_asset_name}")
-                nic_usd_pos, nic_usd_quat = sim_utils.resolve_prim_pose(nic_prim)
-                nic_usd_pos_t = torch.tensor(nic_usd_pos, dtype=torch.float32, device=self.device).unsqueeze(0)
-                nic_usd_quat_t = torch.tensor(nic_usd_quat, dtype=torch.float32, device=self.device).unsqueeze(0)
-                
-                port_prim = stage.GetPrimAtPath(self.cfg.port_prim_path.format(env_i=env_i))
-                port_usd_pos, port_usd_quat = sim_utils.resolve_prim_pose(port_prim)
-                port_usd_pos_t = torch.tensor(port_usd_pos, dtype=torch.float32, device=self.device).unsqueeze(0)
-                port_usd_quat_t = torch.tensor(port_usd_quat, dtype=torch.float32, device=self.device).unsqueeze(0)
-                
-                loc_p, loc_q = math_utils.subtract_frame_transforms(nic_usd_pos_t, nic_usd_quat_t, port_usd_pos_t, port_usd_quat_t)
-                local_pos_list.append(loc_p[0])
-                local_quat_list.append(loc_q[0])
-                
-            self._port_local_pos_b = torch.stack(local_pos_list)
-            self._port_local_quat_b = torch.stack(local_quat_list)
-            
-        nic_card = self._env.scene[self.cfg.port_asset_name]
-        nic_root_pos_w = nic_card.data.root_pos_w[env_ids]
-        nic_root_quat_w = nic_card.data.root_quat_w[env_ids]
-        
-        port_pos_w, port_quat_w = math_utils.combine_frame_transforms(
-            nic_root_pos_w, nic_root_quat_w, 
-            self._port_local_pos_b[env_ids], self._port_local_quat_b[env_ids]
-        )
+        # Port pose source:
+        # 1) If port_prim_path points to the asset root, use physics root pose directly.
+        # 2) If it points to a child prim, cache child-in-root local offset from USD and
+        #    combine with the current physics root pose.
+        port_asset = self._env.scene[self.cfg.port_asset_name]
+        port_root_pos_w = port_asset.data.root_pos_w[env_ids]
+        port_root_quat_w = port_asset.data.root_quat_w[env_ids]
+
+        root_prim_template = f"/World/envs/env_{{env_i}}/{self.cfg.port_asset_name}"
+        port_prim_is_root = (self.cfg.port_prim_path == root_prim_template)
+
+
+        if port_prim_is_root:
+            port_pos_w = port_root_pos_w
+            port_quat_w = port_root_quat_w
+        else:
+            if not hasattr(self, "_port_local_pos_in_asset"):
+                stage = sim_utils.get_current_stage()
+                local_pos_list, local_quat_list = [], []
+                for env_i in range(self.num_envs):
+                    asset_root_prim = stage.GetPrimAtPath(root_prim_template.format(env_i=env_i))
+                    port_prim = stage.GetPrimAtPath(self.cfg.port_prim_path.format(env_i=env_i))
+
+                    asset_usd_pos, asset_usd_quat = sim_utils.resolve_prim_pose(asset_root_prim)
+                    port_usd_pos, port_usd_quat = sim_utils.resolve_prim_pose(port_prim)
+
+                    asset_usd_pos_t = torch.tensor(asset_usd_pos, dtype=torch.float32, device=self.device).unsqueeze(0)
+                    asset_usd_quat_t = torch.tensor(asset_usd_quat, dtype=torch.float32, device=self.device).unsqueeze(0)
+                    port_usd_pos_t = torch.tensor(port_usd_pos, dtype=torch.float32, device=self.device).unsqueeze(0)
+                    port_usd_quat_t = torch.tensor(port_usd_quat, dtype=torch.float32, device=self.device).unsqueeze(0)
+
+                    loc_p, loc_q = math_utils.subtract_frame_transforms(
+                        asset_usd_pos_t, asset_usd_quat_t, port_usd_pos_t, port_usd_quat_t
+                    )
+                    local_pos_list.append(loc_p[0])
+                    local_quat_list.append(loc_q[0])
+
+                self._port_local_pos_in_asset = torch.stack(local_pos_list)
+                self._port_local_quat_in_asset = torch.stack(local_quat_list)
+
+            port_pos_w, port_quat_w = math_utils.combine_frame_transforms(
+                port_root_pos_w,
+                port_root_quat_w,
+                self._port_local_pos_in_asset[env_ids],
+                self._port_local_quat_in_asset[env_ids],
+            )
 
         # Convert to robot-base frame
         tip_pos_b, tip_quat_b = math_utils.subtract_frame_transforms(root_pos_w, root_quat_w, tip_pos_w, tip_quat_w)
@@ -367,9 +383,6 @@ class CheatInsertionActionSC(ActionTerm):
         wrist_in_tip_pos, wrist_in_tip_quat = math_utils.subtract_frame_transforms(
             tip_pos_b, tip_quat_b, wrist_pos_b, wrist_quat_b
         )
-        authored_wrist_in_tip = self._get_authored_wrist_in_tip_offset(env_ids)
-        if authored_wrist_in_tip is not None:
-            wrist_in_tip_pos, wrist_in_tip_quat = authored_wrist_in_tip
 
         # Port surface pose (link at max depth, surface is above by offset)
         port_surface_pos_b = port_pos_b.clone()
@@ -379,16 +392,23 @@ class CheatInsertionActionSC(ActionTerm):
         approach_tip_pos_b = port_surface_pos_b.clone()
         approach_tip_pos_b[:, 2] += self.cfg.approach_height
 
-        # Rotate the SC tip frame +90 degrees about X, then 180 degrees about
-        # the resulting local Z axis so it faces the port frame.
-        q_x_90 = torch.tensor(
-            [[math.sqrt(0.5), math.sqrt(0.5), 0.0, 0.0]], device=self.device
-        ).repeat(N_init, 1)
-        q_z_180 = torch.tensor(
-            [[0.0, 0.0, 0.0, 1.0]], device=self.device
-        ).repeat(N_init, 1)
-        flip = math_utils.quat_mul(q_x_90, q_z_180)
-        target_tip_quat_b = math_utils.quat_mul(port_quat_b, flip)
+        # Tip-target orientation in port frame.
+        #   final = port_quat * Rx(x) * Ry(y) * Rz(z)
+        # X and Y define the tip alignment relative to the port.
+        # Z rotates around the tip's insertion axis (post-alignment).
+        ang_x = torch.full((N_init,), self.cfg.tip_port_align_x_rad, device=self.device)
+        ang_y = torch.full((N_init,), self.cfg.tip_port_align_y_rad, device=self.device)
+        ang_z = torch.full((N_init,), self.cfg.tip_port_align_z_rad, device=self.device)
+
+        axis_x = torch.tensor([1.0, 0.0, 0.0], device=self.device).repeat(N_init, 1)
+        axis_y = torch.tensor([0.0, 1.0, 0.0], device=self.device).repeat(N_init, 1)
+        axis_z = torch.tensor([0.0, 0.0, 1.0], device=self.device).repeat(N_init, 1)
+
+        q_x = math_utils.quat_from_angle_axis(ang_x, axis_x)
+        q_y = math_utils.quat_from_angle_axis(ang_y, axis_y)
+        q_z = math_utils.quat_from_angle_axis(ang_z, axis_z)
+        port_to_tip_offset = math_utils.quat_mul(math_utils.quat_mul(q_x, q_y), q_z)
+        target_tip_quat_b = math_utils.quat_mul(port_quat_b, port_to_tip_offset)
 
         # Store into persistent buffers
         self._approach_tip_pos_b[env_ids] = approach_tip_pos_b
@@ -417,102 +437,6 @@ class CheatInsertionActionSC(ActionTerm):
         self._approach_start_tip_pos_b[env_ids] = tip_pos_b
         self._approach_start_tip_quat_b[env_ids] = tip_quat_b
 
-        if os.getenv("CHEAT_DEBUG_APPROACH_POSE", "0") == "1":
-            roll, pitch, yaw = math_utils.euler_xyz_from_quat(target_tip_quat_b)
-            for local_i, env_id in enumerate(env_ids.tolist()):
-                pos = approach_tip_pos_b[local_i].detach().cpu().tolist()
-                quat = target_tip_quat_b[local_i].detach().cpu().tolist()
-                euler_rad = [roll[local_i].item(), pitch[local_i].item(), yaw[local_i].item()]
-                euler_deg = [math.degrees(v) for v in euler_rad]
-                print(
-                    f"[CHEAT_DEBUG_APPROACH_POSE][env_{env_id}] "
-                    f"tip_body={self.cfg.tip_body_name} "
-                    f"approach_pos_b_xyz={pos} "
-                    f"approach_quat_b_wxyz={quat} "
-                    f"approach_euler_xyz_rad={euler_rad} "
-                    f"approach_euler_xyz_deg={euler_deg}"
-                )
-
-    def _get_authored_wrist_in_tip_offset(
-        self, env_ids: torch.Tensor
-    ) -> tuple[torch.Tensor, torch.Tensor] | None:
-        """Return wrist pose in tip frame from the gripper attach joint, if available."""
-        joint_name = self.cfg.gripper_attach_joint_name
-        if not joint_name:
-            return None
-
-        try:
-            from pxr import UsdPhysics
-        except ImportError:
-            return None
-
-        stage = sim_utils.get_current_stage()
-        pos_list, quat_list = [], []
-        for env_id in env_ids.tolist():
-            robot_prim = stage.GetPrimAtPath(f"/World/envs/env_{env_id}/Robot")
-            if not robot_prim.IsValid():
-                return None
-
-            joint_prim = None
-            for prim in stage.Traverse():
-                if prim.GetName() == joint_name and str(prim.GetPath()).startswith(str(robot_prim.GetPath())):
-                    joint_prim = prim
-                    break
-            if joint_prim is None or not joint_prim.IsValid():
-                return None
-
-            joint = UsdPhysics.Joint(joint_prim)
-            body0_targets = joint.GetBody0Rel().GetTargets()
-            body1_targets = joint.GetBody1Rel().GetTargets()
-            if not body0_targets or not body1_targets:
-                return None
-
-            body0_prim = stage.GetPrimAtPath(body0_targets[0])
-            body1_prim = stage.GetPrimAtPath(body1_targets[0])
-            body0_name = body0_prim.GetName()
-            body1_name = body1_prim.GetName()
-            body0_pos, body0_quat = self._resolve_prim_pose_tensor(body0_prim)
-            body1_pos, body1_quat = self._resolve_prim_pose_tensor(body1_prim)
-
-            if body0_name == self.cfg.tip_body_name and body1_name == self.cfg.wrist_body_name:
-                wrist_pos, wrist_quat = math_utils.subtract_frame_transforms(
-                    body0_pos, body0_quat, body1_pos, body1_quat
-                )
-            elif body0_name == self.cfg.wrist_body_name and body1_name == self.cfg.tip_body_name:
-                wrist_pos, wrist_quat = math_utils.subtract_frame_transforms(
-                    body1_pos, body1_quat, body0_pos, body0_quat
-                )
-            else:
-                wrist_prim = self._find_child_prim_by_name(robot_prim, self.cfg.wrist_body_name)
-                tip_prim = self._find_child_prim_by_name(robot_prim, self.cfg.tip_body_name)
-                if wrist_prim is None or tip_prim is None:
-                    return None
-                wrist_pos_w, wrist_quat_w = self._resolve_prim_pose_tensor(wrist_prim)
-                tip_pos_w, tip_quat_w = self._resolve_prim_pose_tensor(tip_prim)
-                wrist_pos, wrist_quat = math_utils.subtract_frame_transforms(
-                    tip_pos_w, tip_quat_w, wrist_pos_w, wrist_quat_w
-                )
-
-            pos_list.append(wrist_pos[0])
-            quat_list.append(wrist_quat[0])
-
-        return torch.stack(pos_list), torch.stack(quat_list)
-
-    def _find_child_prim_by_name(self, root_prim, name: str):
-        """Find a descendant prim by name below *root_prim*."""
-        stage = sim_utils.get_current_stage()
-        root_path = str(root_prim.GetPath())
-        for prim in stage.Traverse():
-            if prim.GetName() == name and str(prim.GetPath()).startswith(root_path):
-                return prim
-        return None
-
-    def _resolve_prim_pose_tensor(self, prim) -> tuple[torch.Tensor, torch.Tensor]:
-        """Resolve a USD prim pose as batched tensors on this action term's device."""
-        pos, quat = sim_utils.resolve_prim_pose(prim)
-        pos_t = torch.tensor(pos, dtype=torch.float32, device=self.device).unsqueeze(0)
-        quat_t = torch.tensor(quat, dtype=torch.float32, device=self.device).unsqueeze(0)
-        return pos_t, quat_t
 
     # ----------------------------------------------- IK target compute --
 
@@ -672,6 +596,28 @@ class CheatInsertionActionCfgSC(ActionTermCfg):
     # ---- port geometry offsets ----
     port_surface_offset: float = 0.0458
     """Offset from port depth link to port surface along +Z (m)."""
+
+    port_target_offset_x_m: float = 0.0
+    port_target_offset_y_m: float = 0.0
+    port_target_offset_z_m: float = 0.0
+    """Local translation from port frame origin to desired insertion target anchor (m)."""
+
+    # Rotation offset from port frame to desired tip frame.
+    # Composition order: port_quat * Rx(x) * Ry(y) * Rz(z)
+    # X and Y define the tip alignment relative to the port.
+    # Z rotates around the tip's insertion axis (post-alignment).
+    tip_port_align_x_rad: float = 0.0
+    tip_port_align_y_rad: float = 0.0
+    tip_port_align_z_rad: float = 0.0
+
+    # Recompute wrist-in-tip from current simulation every step before IK
+    # conversion. This helps when the effective tool geometry is not perfectly
+    # rigid relative to the reset snapshot.
+    dynamic_wrist_in_tip: bool = True
+
+    # When True, this action term calls reset() internally at episode start.
+    # Keep False unless you explicitly need this behavior.
+    auto_reset_on_episode_start: bool = False
 
     # ---- cheat-code motion parameters ----
     approach_height: float = 0.05
