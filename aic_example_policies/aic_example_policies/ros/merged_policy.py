@@ -28,7 +28,7 @@ class merged_policy(controller):
         )
         self._clearance_search_height_z = float(
             parent_node.declare_parameter(
-                "merged_policy_clearance_search_height_z", 0.3
+                "merged_policy_clearance_search_height_z", 0.35
             ).value
         )
         self._clearance_search_timeout_sec = float(
@@ -63,7 +63,7 @@ class merged_policy(controller):
         )
         self._search_xy_velocity_gain = float(
             parent_node.declare_parameter(
-                "merged_policy_search_xy_velocity_gain", 0.2
+                "merged_policy_search_xy_velocity_gain", 2.0
             ).value
         )
         self._search_min_xy_velocity = float(
@@ -73,7 +73,7 @@ class merged_policy(controller):
         )
         self._search_max_xy_velocity = float(
             parent_node.declare_parameter(
-                "merged_policy_search_max_xy_velocity", 0.15
+                "merged_policy_search_max_xy_velocity", 0.20
             ).value
         )
         self._search_full_dark_fraction = float(
@@ -88,7 +88,7 @@ class merged_policy(controller):
         )
         self._search_z_velocity_gain = float(
             parent_node.declare_parameter(
-                "merged_policy_search_z_velocity_gain", 1.0
+                "merged_policy_search_z_velocity_gain", 2.0
             ).value
         )
         self._search_min_z_velocity = float(
@@ -98,7 +98,7 @@ class merged_policy(controller):
         )
         self._search_max_z_velocity = float(
             parent_node.declare_parameter(
-                "merged_policy_search_max_z_velocity", 0.15
+                "merged_policy_search_max_z_velocity", 0.20
             ).value
         )
         self._search_stiffness = self._declare_six_vector(
@@ -115,6 +115,16 @@ class merged_policy(controller):
             parent_node,
             "merged_policy_search_wrench_feedback_gains",
             [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        )
+        self._post_cad_stop_timeout_sec = float(
+            parent_node.declare_parameter(
+                "merged_policy_post_cad_stop_timeout_sec", 1.5
+            ).value
+        )
+        self._post_cad_stop_hold_sec = float(
+            parent_node.declare_parameter(
+                "merged_policy_post_cad_stop_hold_sec", 0.10
+            ).value
         )
 
         self._cad_pose_msg: PoseStamped | None = None
@@ -288,6 +298,49 @@ class merged_policy(controller):
     def _stop_search_motion(self, move_robot) -> None:
         self._publish_search_velocity_target(move_robot, np.zeros(3, dtype=float))
 
+    def _wait_for_search_stop(
+        self,
+        get_observation,
+        move_robot,
+    ) -> bool:
+        config = self._phase_configs["staging"]
+        deadline = self.time_now() + Duration(seconds=self._post_cad_stop_timeout_sec)
+        hold_start_time = None
+
+        while self.time_now() < deadline:
+            self._stop_search_motion(move_robot)
+            observation = self._get_latest_observation(get_observation, timeout_sec=0.25)
+            if observation is None:
+                return False
+
+            twist = observation.controller_state.tcp_velocity
+            linear_speed = float(
+                np.linalg.norm([twist.linear.x, twist.linear.y, twist.linear.z])
+            )
+            angular_speed = float(
+                np.linalg.norm([twist.angular.x, twist.angular.y, twist.angular.z])
+            )
+
+            if (
+                linear_speed <= config.linear_speed_tolerance
+                and angular_speed <= config.angular_speed_tolerance
+            ):
+                if hold_start_time is None:
+                    hold_start_time = self.time_now()
+                hold_duration = self.time_now() - hold_start_time
+                if hold_duration >= Duration(seconds=self._post_cad_stop_hold_sec):
+                    return True
+            else:
+                hold_start_time = None
+
+            self.sleep_for(self._dt)
+
+        self.get_logger().warn(
+            "CAD match acquired, but TCP did not settle to near-zero velocity "
+            f"within {self._post_cad_stop_timeout_sec:.2f}s"
+        )
+        return False
+
     def _has_recent_cad_match(self, start_sequence: int) -> bool:
         if self._cad_pose_msg is None or self._cad_pose_receive_time is None:
             return False
@@ -351,10 +404,13 @@ class merged_policy(controller):
 
             if self._has_recent_cad_match(start_sequence):
                 self.get_logger().info(
-                    "CAD match acquired; stopping clearance search and handing off to GT staging"
+                    "CAD match acquired; stopping clearance search and waiting for "
+                    "near-zero TCP velocity before GT staging"
                 )
-                self._stop_search_motion(move_robot)
-                return True
+                return self._wait_for_search_stop(
+                    get_observation=get_observation,
+                    move_robot=move_robot,
+                )
 
             try:
                 base_linear_velocity = self._build_search_linear_velocity_base(observation)
