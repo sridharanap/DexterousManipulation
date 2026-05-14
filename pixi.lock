@@ -520,6 +520,12 @@ environments:
         build: hb0f4dca_0
       - conda: aic_utils/lerobot_robot_aic
         build: hb0f4dca_0
+      - conda: yolo_ros/yolo_bringup
+        build: hb0f4dca_0
+      - conda: yolo_ros/yolo_msgs
+        build: hb0f4dca_0
+      - conda: yolo_ros/yolo_ros
+        build: hb0f4dca_0
       - pypi: https://files.pythonhosted.org/packages/18/a6/907a406bb7d359e6a63f99c313846d9eec4f7e6f7437809e03aa00fa3074/absl_py-2.4.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/9f/d2/c581486aa6c4fbd7394c23c47b83fa1a919d34194e16944241daf9e762dd/accelerate-1.12.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/0f/15/5bf3b99495fb160b63f95972b81750f18f7f4e02ad051373b669d17d44f2/aiohappyeyeballs-2.6.1-py3-none-any.whl
@@ -1073,6 +1079,12 @@ environments:
       - conda: aic_utils/aic_training_interfaces
         build: h60d57d3_0
       - conda: aic_utils/lerobot_robot_aic
+        build: h60d57d3_0
+      - conda: yolo_ros/yolo_bringup
+        build: h60d57d3_0
+      - conda: yolo_ros/yolo_msgs
+        build: h60d57d3_0
+      - conda: yolo_ros/yolo_ros
         build: h60d57d3_0
       - pypi: https://files.pythonhosted.org/packages/18/a6/907a406bb7d359e6a63f99c313846d9eec4f7e6f7437809e03aa00fa3074/absl_py-2.4.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/7e/46/02ac5e262d4af18054b3e922b2baedbb2a03289ee792162de60a865defc5/accelerate-1.13.0-py3-none-any.whl
@@ -17907,6 +17919,120 @@ packages:
   license: Apache-2.0
   size: 325967
   timestamp: 1775552547619
+- conda: yolo_ros/yolo_bringup
+  name: ros-kilted-yolo-bringup
+  version: 4.6.0
+  build: h60d57d3_0
+  subdir: osx-arm64
+  variants:
+    target_platform: osx-arm64
+  depends:
+  - ros-kilted-yolo-ros
+  - ros2-distro-mutex
+  - ros2-distro-mutex >=0.14.0,<0.15.0a0
+  - libcxx >=22
+  - python_abi 3.12.* *_cp312
+  - numpy >=1.23,<3
+  license: LicenseRef-GPL-3.0
+- conda: yolo_ros/yolo_bringup
+  name: ros-kilted-yolo-bringup
+  version: 4.6.0
+  build: hb0f4dca_0
+  subdir: linux-64
+  variants:
+    target_platform: linux-64
+  depends:
+  - ros-kilted-yolo-ros
+  - ros2-distro-mutex
+  - ros2-distro-mutex >=0.14.0,<0.15.0a0
+  - libgcc >=15
+  - libgcc >=15
+  - libstdcxx >=15
+  - python_abi 3.12.* *_cp312
+  - numpy >=1.23,<3
+  license: LicenseRef-GPL-3.0
+- conda: yolo_ros/yolo_msgs
+  name: ros-kilted-yolo-msgs
+  version: 4.6.0
+  build: h60d57d3_0
+  subdir: osx-arm64
+  variants:
+    target_platform: osx-arm64
+  depends:
+  - ros-kilted-std-msgs
+  - ros-kilted-geometry-msgs
+  - ros2-distro-mutex
+  - ros2-distro-mutex >=0.14.0,<0.15.0a0
+  - libcxx >=22
+  - python_abi 3.12.* *_cp312
+  - numpy >=1.23,<3
+  license: LicenseRef-GPL-3.0
+- conda: yolo_ros/yolo_msgs
+  name: ros-kilted-yolo-msgs
+  version: 4.6.0
+  build: hb0f4dca_0
+  subdir: linux-64
+  variants:
+    target_platform: linux-64
+  depends:
+  - ros-kilted-std-msgs
+  - ros-kilted-geometry-msgs
+  - ros2-distro-mutex
+  - ros2-distro-mutex >=0.14.0,<0.15.0a0
+  - libgcc >=15
+  - libgcc >=15
+  - libstdcxx >=15
+  - python_abi 3.12.* *_cp312
+  - numpy >=1.23,<3
+  license: LicenseRef-GPL-3.0
+- conda: yolo_ros/yolo_ros
+  name: ros-kilted-yolo-ros
+  version: 4.6.0
+  build: h60d57d3_0
+  subdir: osx-arm64
+  variants:
+    target_platform: osx-arm64
+  depends:
+  - ros-kilted-rclpy
+  - ros-kilted-cv-bridge
+  - ros-kilted-message-filters
+  - ros-kilted-tf2-ros
+  - ros-kilted-std-srvs
+  - ros-kilted-geometry-msgs
+  - ros-kilted-sensor-msgs
+  - ros-kilted-visualization-msgs
+  - ros-kilted-yolo-msgs
+  - ros2-distro-mutex
+  - ros2-distro-mutex >=0.14.0,<0.15.0a0
+  - libcxx >=22
+  - python_abi 3.12.* *_cp312
+  - numpy >=1.23,<3
+  license: LicenseRef-GPL-3.0
+- conda: yolo_ros/yolo_ros
+  name: ros-kilted-yolo-ros
+  version: 4.6.0
+  build: hb0f4dca_0
+  subdir: linux-64
+  variants:
+    target_platform: linux-64
+  depends:
+  - ros-kilted-rclpy
+  - ros-kilted-cv-bridge
+  - ros-kilted-message-filters
+  - ros-kilted-tf2-ros
+  - ros-kilted-std-srvs
+  - ros-kilted-geometry-msgs
+  - ros-kilted-sensor-msgs
+  - ros-kilted-visualization-msgs
+  - ros-kilted-yolo-msgs
+  - ros2-distro-mutex
+  - ros2-distro-mutex >=0.14.0,<0.15.0a0
+  - libgcc >=15
+  - libgcc >=15
+  - libstdcxx >=15
+  - python_abi 3.12.* *_cp312
+  - numpy >=1.23,<3
+  license: LicenseRef-GPL-3.0
 - conda: https://conda.anaconda.org/robostack-kilted/linux-64/ros-kilted-zenoh-cpp-vendor-0.6.6-np2py312ha80d210_17.conda
   sha256: b32ae9c07a98c0f4c8fc1eca60afeaa381d95f6a163defdf90b30c303f499c40
   md5: 3a4ae82d191b545252f504ca6727d5bd

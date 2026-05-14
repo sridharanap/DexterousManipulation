@@ -31,6 +31,9 @@ ros-kilted-geometry-msgs = "*"                                                  
 ros-kilted-lerobot-robot-aic = { path = "aic_utils/lerobot_robot_aic" }
 ros-kilted-moveit-msgs = "*"                                                           # lerobot_robot_ros
 ros-kilted-rclpy = "*"
+ros-kilted-yolo-msgs = { path = "yolo_ros/yolo_msgs" }                                # yolo detection (primary)
+ros-kilted-yolo-ros = { path = "yolo_ros/yolo_ros" }                                  # yolo detection node
+ros-kilted-yolo-bringup = { path = "yolo_ros/yolo_bringup" }                          # yolo launch files
 ros-kilted-rmw-zenoh-cpp = "*"
 ros-kilted-ros-core = "*"
 ros-kilted-sensor-msgs = "*"                                                           # lerobot_robot_ros
