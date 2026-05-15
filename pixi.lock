@@ -520,6 +520,8 @@ environments:
         build: hb0f4dca_0
       - conda: aic_utils/lerobot_robot_aic
         build: hb0f4dca_0
+      - conda: integrated_vision_motion_policy
+        build: hb0f4dca_0
       - conda: yolo_ros/yolo_bringup
         build: hb0f4dca_0
       - conda: yolo_ros/yolo_msgs
@@ -1079,6 +1081,8 @@ environments:
       - conda: aic_utils/aic_training_interfaces
         build: h60d57d3_0
       - conda: aic_utils/lerobot_robot_aic
+        build: h60d57d3_0
+      - conda: integrated_vision_motion_policy
         build: h60d57d3_0
       - conda: yolo_ros/yolo_bringup
         build: h60d57d3_0
@@ -12737,6 +12741,52 @@ packages:
   license: Apache-2.0
   size: 433826
   timestamp: 1775547521480
+- conda: integrated_vision_motion_policy
+  name: ros-kilted-integrated-vision-motion-policy
+  version: 0.0.1
+  build: h60d57d3_0
+  subdir: osx-arm64
+  variants:
+    target_platform: osx-arm64
+  depends:
+  - ros-kilted-aic-example-policies
+  - ros-kilted-aic-model
+  - ros-kilted-launch
+  - ros-kilted-launch-ros
+  - ros-kilted-ros2launch
+  - ros-kilted-yolo-bringup
+  - ros-kilted-yolo-msgs
+  - ros-kilted-yolo-ros
+  - ros2-distro-mutex
+  - ros2-distro-mutex >=0.14.0,<0.15.0a0
+  - libcxx >=22
+  - python_abi 3.12.* *_cp312
+  - numpy >=1.23,<3
+  license: LicenseRef-Apache-2.0
+- conda: integrated_vision_motion_policy
+  name: ros-kilted-integrated-vision-motion-policy
+  version: 0.0.1
+  build: hb0f4dca_0
+  subdir: linux-64
+  variants:
+    target_platform: linux-64
+  depends:
+  - ros-kilted-aic-example-policies
+  - ros-kilted-aic-model
+  - ros-kilted-launch
+  - ros-kilted-launch-ros
+  - ros-kilted-ros2launch
+  - ros-kilted-yolo-bringup
+  - ros-kilted-yolo-msgs
+  - ros-kilted-yolo-ros
+  - ros2-distro-mutex
+  - ros2-distro-mutex >=0.14.0,<0.15.0a0
+  - libgcc >=15
+  - libgcc >=15
+  - libstdcxx >=15
+  - python_abi 3.12.* *_cp312
+  - numpy >=1.23,<3
+  license: LicenseRef-Apache-2.0
 - conda: https://conda.anaconda.org/robostack-kilted/linux-64/ros-kilted-launch-3.8.7-np2py312h2ed9cc7_17.conda
   sha256: b42a44c643b3641bfe94cd2f76226b7e3e57b42c9e720e2e2ae39434b8cc107e
   md5: 3aa35e4726162bc26f90975de9309c77
