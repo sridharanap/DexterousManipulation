@@ -8,25 +8,26 @@ channels = [
 ]
 
 [package.host-dependencies]
-ros-kilted-aic-example-policies = { path = "../aic_example_policies" }
 ros-kilted-aic-control-interfaces = { path = "../aic_interfaces/aic_control_interfaces" }
-ros-kilted-aic-model = { path = "../aic_model" }
 ros-kilted-aic-model-interfaces = { path = "../aic_interfaces/aic_model_interfaces" }
 ros-kilted-aic-task-interfaces = { path = "../aic_interfaces/aic_task_interfaces" }
+ros-kilted-geometry-msgs = "*"
 ros-kilted-launch = "*"
 ros-kilted-launch-ros = "*"
+ros-kilted-lifecycle-msgs = "*"
+ros-kilted-rcl-interfaces = "*"
+ros-kilted-rclpy = "*"
+ros-kilted-sensor-msgs = "*"
+ros-kilted-std-msgs = "*"
+ros-kilted-std-srvs = "*"
+ros-kilted-tf2-ros-py = "*"
+ros-kilted-trajectory-msgs = "*"
 ros-kilted-yolo-bringup = { path = "../yolo_ros/yolo_bringup" }
 ros-kilted-yolo-msgs = { path = "../yolo_ros/yolo_msgs" }
 ros-kilted-yolo-ros = { path = "../yolo_ros/yolo_ros" }
+transforms3d = "*"
 
 [package.build-dependencies]
-ros-kilted-aic-example-policies = { path = "../aic_example_policies" }
 ros-kilted-aic-control-interfaces = { path = "../aic_interfaces/aic_control_interfaces" }
-ros-kilted-aic-model = { path = "../aic_model" }
 ros-kilted-aic-model-interfaces = { path = "../aic_interfaces/aic_model_interfaces" }
 ros-kilted-aic-task-interfaces = { path = "../aic_interfaces/aic_task_interfaces" }
-ros-kilted-launch = "*"
-ros-kilted-launch-ros = "*"
-ros-kilted-yolo-bringup = { path = "../yolo_ros/yolo_bringup" }
-ros-kilted-yolo-msgs = { path = "../yolo_ros/yolo_msgs" }
-ros-kilted-yolo-ros = { path = "../yolo_ros/yolo_ros" }

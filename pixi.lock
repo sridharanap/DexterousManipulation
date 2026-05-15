@@ -10271,9 +10271,9 @@ packages:
   - ros-kilted-trajectory-msgs
   - ros2-distro-mutex
   - ros2-distro-mutex >=0.14.0,<0.15.0a0
-  - libgcc >=15
-  - libgcc >=15
   - libstdcxx >=15
+  - libgcc >=15
+  - libgcc >=15
   - python_abi 3.12.* *_cp312
   - numpy >=1.23,<3
   license: LicenseRef-Apache-2.0
@@ -10321,9 +10321,9 @@ packages:
   - ros-kilted-trajectory-msgs
   - ros2-distro-mutex
   - ros2-distro-mutex >=0.14.0,<0.15.0a0
-  - libgcc >=15
-  - libgcc >=15
   - libstdcxx >=15
+  - libgcc >=15
+  - libgcc >=15
   - python_abi 3.12.* *_cp312
   - numpy >=1.23,<3
   license: LicenseRef-Apache-2.0
@@ -10365,9 +10365,9 @@ packages:
   - ros-kilted-trajectory-msgs
   - ros2-distro-mutex
   - ros2-distro-mutex >=0.14.0,<0.15.0a0
-  - libgcc >=15
-  - libgcc >=15
   - libstdcxx >=15
+  - libgcc >=15
+  - libgcc >=15
   - python_abi 3.12.* *_cp312
   - numpy >=1.23,<3
   license: LicenseRef-Apache-2.0
@@ -12749,19 +12749,29 @@ packages:
   variants:
     target_platform: osx-arm64
   depends:
-  - ros-kilted-aic-example-policies
-  - ros-kilted-aic-model
   - ros-kilted-launch
   - ros-kilted-launch-ros
-  - ros-kilted-ros2launch
+  - numpy
+  - numpy >=1.23,<3
   - ros-kilted-yolo-bringup
   - ros-kilted-yolo-msgs
-  - ros-kilted-yolo-ros
+  - ros-kilted-aic-control-interfaces
+  - ros-kilted-aic-model-interfaces
+  - ros-kilted-aic-task-interfaces
+  - ros-kilted-geometry-msgs
+  - ros-kilted-lifecycle-msgs
+  - transforms3d
+  - ros-kilted-rcl-interfaces
+  - ros-kilted-rclpy
+  - ros-kilted-sensor-msgs
+  - ros-kilted-std-msgs
+  - ros-kilted-std-srvs
+  - ros-kilted-tf2-ros
+  - ros-kilted-trajectory-msgs
   - ros2-distro-mutex
   - ros2-distro-mutex >=0.14.0,<0.15.0a0
   - libcxx >=22
   - python_abi 3.12.* *_cp312
-  - numpy >=1.23,<3
   license: LicenseRef-Apache-2.0
 - conda: integrated_vision_motion_policy
   name: ros-kilted-integrated-vision-motion-policy
@@ -12771,21 +12781,31 @@ packages:
   variants:
     target_platform: linux-64
   depends:
-  - ros-kilted-aic-example-policies
-  - ros-kilted-aic-model
   - ros-kilted-launch
   - ros-kilted-launch-ros
-  - ros-kilted-ros2launch
+  - numpy
+  - numpy >=1.23,<3
   - ros-kilted-yolo-bringup
   - ros-kilted-yolo-msgs
-  - ros-kilted-yolo-ros
+  - ros-kilted-aic-control-interfaces
+  - ros-kilted-aic-model-interfaces
+  - ros-kilted-aic-task-interfaces
+  - ros-kilted-geometry-msgs
+  - ros-kilted-lifecycle-msgs
+  - transforms3d
+  - ros-kilted-rcl-interfaces
+  - ros-kilted-rclpy
+  - ros-kilted-sensor-msgs
+  - ros-kilted-std-msgs
+  - ros-kilted-std-srvs
+  - ros-kilted-tf2-ros
+  - ros-kilted-trajectory-msgs
   - ros2-distro-mutex
   - ros2-distro-mutex >=0.14.0,<0.15.0a0
-  - libgcc >=15
-  - libgcc >=15
   - libstdcxx >=15
+  - libgcc >=15
+  - libgcc >=15
   - python_abi 3.12.* *_cp312
-  - numpy >=1.23,<3
   license: LicenseRef-Apache-2.0
 - conda: https://conda.anaconda.org/robostack-kilted/linux-64/ros-kilted-launch-3.8.7-np2py312h2ed9cc7_17.conda
   sha256: b42a44c643b3641bfe94cd2f76226b7e3e57b42c9e720e2e2ae39434b8cc107e
@@ -18079,9 +18099,9 @@ packages:
   - ros-kilted-yolo-msgs
   - ros2-distro-mutex
   - ros2-distro-mutex >=0.14.0,<0.15.0a0
-  - libgcc >=15
-  - libgcc >=15
   - libstdcxx >=15
+  - libgcc >=15
+  - libgcc >=15
   - python_abi 3.12.* *_cp312
   - numpy >=1.23,<3
   license: LicenseRef-GPL-3.0
