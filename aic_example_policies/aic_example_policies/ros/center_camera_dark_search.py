@@ -98,11 +98,41 @@ class CenterCameraDarkSearchNode(Node):
         self.full_dark_z_velocity = float(
             self.declare_parameter("full_dark_z_velocity", 0.02).value
         )
+        self.enable_stuck_z_lift = bool(
+            self.declare_parameter("enable_stuck_z_lift", True).value
+        )
+        self.stuck_dark_fraction_min = float(
+            self.declare_parameter("stuck_dark_fraction_min", 0.35).value
+        )
+        self.stuck_dark_fraction_max = float(
+            self.declare_parameter("stuck_dark_fraction_max", 0.85).value
+        )
+        self.stuck_xy_velocity_threshold = float(
+            self.declare_parameter("stuck_xy_velocity_threshold", 0.12).value
+        )
+        self.stuck_duration_sec = float(
+            self.declare_parameter("stuck_duration_sec", 2.0).value
+        )
+        self.stuck_z_velocity = float(
+            self.declare_parameter("stuck_z_velocity", -0.08).value
+        )
+        self.stuck_z_lift_duration_sec = float(
+            self.declare_parameter("stuck_z_lift_duration_sec", 1.5).value
+        )
+        self.stuck_yaw_velocity = float(
+            self.declare_parameter("stuck_yaw_velocity", 0.2).value
+        )
+        self.stuck_yaw_duration_sec = float(
+            self.declare_parameter("stuck_yaw_duration_sec", 1.5).value
+        )
         self.cad_matched_z_velocity = float(
             self.declare_parameter("cad_matched_z_velocity", -0.2).value
         )
         self.cad_matched_z_duration_sec = float(
             self.declare_parameter("cad_matched_z_duration_sec", 1.0).value
+        )
+        self.cad_match_verify_duration_sec = float(
+            self.declare_parameter("cad_match_verify_duration_sec", 3.0).value
         )
         self.publish_rate_hz = float(
             self.declare_parameter("publish_rate_hz", 20.0).value
@@ -112,6 +142,9 @@ class CenterCameraDarkSearchNode(Node):
         self.latest_camera_info = None
         self.state = "SEARCH"
         self.retreat_start_time = None
+        self.state_start_time = None
+        self.stuck_start_time = None
+        self.cad_match_feedback_count = 0
         self.sent_stop = False
 
         self.command_pub = self.create_publisher(MotionUpdate, self.command_topic, 10)
@@ -145,13 +178,19 @@ class CenterCameraDarkSearchNode(Node):
         self.latest_camera_info = msg
 
     def pose_callback(self, _msg: PoseStamped):
-        if self.state != "SEARCH":
+        if self.state == "VERIFY_CAD_MATCH":
+            self.cad_match_feedback_count += 1
+            return
+        if self.state in ("RETREAT_Z", "DONE"):
             return
         self.state = "RETREAT_Z"
         self.retreat_start_time = self.get_clock().now()
+        self.state_start_time = None
+        self.stuck_start_time = None
+        self.cad_match_feedback_count = 1
         self.sent_stop = False
         self.get_logger().info(
-            "CAD pose matched; stopping XY search and retreating in +Z"
+            "CAD pose matched; stopping XY search and applying matched-Z retreat"
         )
 
     def request_cartesian_mode(self):
@@ -181,6 +220,18 @@ class CenterCameraDarkSearchNode(Node):
 
         if self.state == "RETREAT_Z":
             self.publish_retreat_command()
+            return
+
+        if self.state == "VERIFY_CAD_MATCH":
+            self.publish_verify_cad_match_command()
+            return
+
+        if self.state == "STUCK_Z_LIFT":
+            self.publish_stuck_z_lift_command()
+            return
+
+        if self.state == "STUCK_YAW_ROTATE":
+            self.publish_stuck_yaw_command()
             return
 
         if self.state == "DONE":
@@ -227,11 +278,96 @@ class CenterCameraDarkSearchNode(Node):
             twist.linear.x = self.scale_velocity(offset_x)
             twist.linear.y = self.scale_velocity(offset_y)
 
+        if self.should_start_stuck_z_lift(dark_fraction, twist):
+            self.state = "STUCK_Z_LIFT"
+            self.state_start_time = self.get_clock().now()
+            self.stuck_start_time = None
+            self.get_logger().info(
+                "Approximately centered without CAD match; dropping XY centering "
+                "and lifting in -Z"
+            )
+            self.publish_stuck_z_lift_command()
+            return
+
         self.get_logger().info(
             "dark_fraction="
             f"{dark_fraction:.3f}, cmd=({twist.linear.x:.3f}, "
-            f"{twist.linear.y:.3f}, {twist.linear.z:.3f})",
+            f"{twist.linear.y:.3f}, {twist.linear.z:.3f}, "
+            f"yaw={twist.angular.z:.3f})",
             throttle_duration_sec=1.0,
+        )
+        self.publish_motion_update(twist)
+
+    def should_start_stuck_z_lift(self, dark_fraction: float, twist: Twist) -> bool:
+        if not self.enable_stuck_z_lift:
+            self.stuck_start_time = None
+            return False
+        if twist.linear.z != 0.0:
+            self.stuck_start_time = None
+            return False
+
+        dark_fraction_in_range = (
+            self.stuck_dark_fraction_min
+            <= dark_fraction
+            <= self.stuck_dark_fraction_max
+        )
+        xy_command_is_small = (
+            abs(twist.linear.x) <= self.stuck_xy_velocity_threshold
+            and abs(twist.linear.y) <= self.stuck_xy_velocity_threshold
+        )
+        if not (dark_fraction_in_range and xy_command_is_small):
+            self.stuck_start_time = None
+            return False
+
+        now = self.get_clock().now()
+        if self.stuck_start_time is None:
+            self.stuck_start_time = now
+            return False
+
+        elapsed = now - self.stuck_start_time
+        if elapsed < Duration(seconds=self.stuck_duration_sec):
+            return False
+
+        return True
+
+    def publish_stuck_z_lift_command(self):
+        elapsed = self.get_clock().now() - self.state_start_time
+        lift_duration = Duration(seconds=self.stuck_z_lift_duration_sec)
+        if elapsed >= lift_duration:
+            self.state = "STUCK_YAW_ROTATE"
+            self.state_start_time = self.get_clock().now()
+            self.get_logger().info(
+                "Stuck-view -Z lift complete without CAD match; rotating around Z"
+            )
+            self.publish_stuck_yaw_command()
+            return
+
+        twist = Twist()
+        twist.linear.z = self.stuck_z_velocity
+        self.get_logger().info(
+            f"Stuck-view lift cmd=(0.000, 0.000, {twist.linear.z:.3f}, yaw=0.000)",
+            throttle_duration_sec=0.5,
+        )
+        self.publish_motion_update(twist)
+
+    def publish_stuck_yaw_command(self):
+        elapsed = self.get_clock().now() - self.state_start_time
+        yaw_duration = Duration(seconds=self.stuck_yaw_duration_sec)
+        if elapsed >= yaw_duration:
+            self.state = "SEARCH"
+            self.state_start_time = None
+            self.stuck_start_time = None
+            self.get_logger().info(
+                "Stuck-view yaw complete without CAD match; returning to XY centering"
+            )
+            self.publish_motion_update(Twist())
+            return
+
+        twist = Twist()
+        twist.angular.z = self.stuck_yaw_velocity
+        self.get_logger().info(
+            f"Stuck-view yaw cmd=(0.000, 0.000, 0.000, yaw={twist.angular.z:.3f})",
+            throttle_duration_sec=0.5,
         )
         self.publish_motion_update(twist)
 
@@ -239,10 +375,13 @@ class CenterCameraDarkSearchNode(Node):
         elapsed = self.get_clock().now() - self.retreat_start_time
         retreat_duration = Duration(seconds=self.cad_matched_z_duration_sec)
         if elapsed >= retreat_duration:
-            self.state = "DONE"
+            self.state = "VERIFY_CAD_MATCH"
+            self.state_start_time = self.get_clock().now()
             self.publish_motion_update(Twist())
-            self.sent_stop = True
-            self.get_logger().info("CAD matched +Z retreat complete; stopping motion")
+            self.sent_stop = False
+            self.get_logger().info(
+                "CAD matched Z retreat complete; holding still for CAD feedback check"
+            )
             return
 
         twist = Twist()
@@ -252,6 +391,30 @@ class CenterCameraDarkSearchNode(Node):
             throttle_duration_sec=0.5,
         )
         self.publish_motion_update(twist)
+
+    def publish_verify_cad_match_command(self):
+        elapsed = self.get_clock().now() - self.state_start_time
+        verify_duration = Duration(seconds=self.cad_match_verify_duration_sec)
+        self.publish_motion_update(Twist())
+
+        if elapsed < verify_duration:
+            self.get_logger().info(
+                "Verifying CAD match feedback while holding still: "
+                f"pose_messages={self.cad_match_feedback_count}",
+                throttle_duration_sec=0.5,
+            )
+            return
+
+        self.state = "DONE"
+        self.sent_stop = True
+        if self.cad_match_feedback_count > 1:
+            self.get_logger().info(
+                "CAD match feedback continued during verification; stopping motion"
+            )
+        else:
+            self.get_logger().warn(
+                "No additional CAD match feedback during verification; stopping motion"
+            )
 
     def scale_velocity(self, offset: float) -> float:
         velocity = float(
