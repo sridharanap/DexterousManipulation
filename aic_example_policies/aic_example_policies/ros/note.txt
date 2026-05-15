@@ -34,10 +34,6 @@ pixi run ros2 run aic_example_policies ros_cad_match_pose_node -- \
   --image-topic /center_camera/image \
   --camera-info-topic /center_camera/camera_info
 
-pixi run ros2 run aic_example_policies ros_cad_match_pose_node -- \
-  --obj visp/obj/task.obj \
-  --image-topic /cad_pose_mux/image \
-  --camera-info-topic /cad_pose_mux/camera_info
 
 pixi run ros2 run aic_example_policies center_camera_dark_search
 
@@ -52,7 +48,29 @@ pixi run ros2 run aic_example_policies center_camera_dark_search --ros-args \
   -p cad_matched_z_velocity:=0.08 \
   -p cad_matched_z_duration_sec:=1.5
 
+pixi run ros2 run aic_example_policies center_camera_dark_search_update --ros-args \
+  -p cad_matched_z_velocity:=-0.1 \
+  -p cad_matched_z_duration_sec:=2.0
 
 
 
  pixi run ros2 launch aic_example_policies cad_pose_camera_search.launch.py 
+
+####################### Cad Mux #################################
+
+ distrobox enter --root aic_eval
+/entrypoint.sh ground_truth:=false start_aic_engine:=false spawn_task_board:=true nic_card_mount_0_present:=true nic_card_mount_1_present:=true nic_card_mount_2_present:=true nic_card_mount_3_present:=true nic_card_mount_4_present:=true sc_port_0_present:=true sc_port_1_present:=true
+
+pixi run ros2 run aic_example_policies center_camera_black_white_node	
+
+pixi run ros2 run aic_example_policies cad_pose_camera_mux
+
+pixi run ros2 run aic_example_policies ros_cad_match_pose_node -- \
+  --obj visp/obj/task.obj \
+  --image-topic /cad_pose_mux/image \
+  --camera-info-topic /cad_pose_mux/camera_info
+
+pixi run ros2 run aic_example_policies center_camera_dark_search_update
+
+pixi run ros2 run aic_teleoperation cartesian_keyboard_teleop
+
