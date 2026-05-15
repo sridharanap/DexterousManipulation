@@ -144,6 +144,16 @@ class CadPoseNode(Node):
         self.pose_pub = self.create_publisher(PoseStamped, args.output_pose_topic, 10)
         self.image_pub = self.create_publisher(Image, args.output_image_topic, 10)
         self.mask_pub = self.create_publisher(Image, args.debug_mask_topic, 10)
+        self.source_image_pub = self.create_publisher(
+            Image,
+            args.output_source_image_topic,
+            10,
+        )
+        self.camera_info_pub = self.create_publisher(
+            CameraInfo,
+            args.output_camera_info_topic,
+            10,
+        )
         self.reset_service = self.create_service(
             Trigger,
             args.reset_service,
@@ -167,8 +177,10 @@ class CadPoseNode(Node):
 
     def camera_info_callback(self, msg: CameraInfo):
         self.last_camera_matrix = np.asarray(msg.k, dtype=np.float64).reshape(3, 3)
+        self.camera_info_pub.publish(msg)
 
     def image_callback(self, msg: Image):
+        self.source_image_pub.publish(msg)
         if self.last_camera_matrix is None:
             self.get_logger().warn("Waiting for CameraInfo before processing images", throttle_duration_sec=2.0)
             return
@@ -257,6 +269,8 @@ def main():
     parser.add_argument("--camera-info-topic", default="/center_camera/camera_info")
     parser.add_argument("--output-image-topic", default="/cad_pose/overlay_image")
     parser.add_argument("--output-pose-topic", default="/cad_pose/pose")
+    parser.add_argument("--output-source-image-topic", default="/cad_pose/source_image")
+    parser.add_argument("--output-camera-info-topic", default="/cad_pose/camera_info")
     parser.add_argument("--debug-mask-topic", default="/cad_pose/magenta_mask")
     parser.add_argument("--reset-service", default="/cad_pose/reset")
     parser.add_argument("--magenta-material", default="MAGENTA4")
