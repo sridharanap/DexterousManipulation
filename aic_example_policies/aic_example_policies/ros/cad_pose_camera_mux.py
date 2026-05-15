@@ -18,6 +18,7 @@
 
 import rclpy
 from geometry_msgs.msg import PoseStamped
+from rclpy.duration import Duration
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from sensor_msgs.msg import CameraInfo, Image
@@ -66,6 +67,12 @@ class CadPoseCameraMuxNode(Node):
         self.switch_rate_hz = float(
             self.declare_parameter("switch_rate_hz", 60.0).value
         )
+        self.pose_feedback_verify_duration_sec = float(
+            self.declare_parameter("pose_feedback_verify_duration_sec", 5.0).value
+        )
+        self.pose_feedback_stale_timeout_sec = float(
+            self.declare_parameter("pose_feedback_stale_timeout_sec", 1.5).value
+        )
 
         if not (
             len(self.camera_names)
@@ -84,6 +91,10 @@ class CadPoseCameraMuxNode(Node):
         self.latest_camera_infos = [None] * len(self.camera_names)
         self.active_index = 0
         self.locked = False
+        self.verifying_pose_feedback = False
+        self.pose_feedback_start_time = None
+        self.last_pose_feedback_time = None
+        self.pose_feedback_count = 0
         self.last_published_index = None
 
         self.image_pub = self.create_publisher(Image, self.output_image_topic, 10)
@@ -125,15 +136,53 @@ class CadPoseCameraMuxNode(Node):
         self.latest_camera_infos[index] = msg
 
     def pose_callback(self, _msg: PoseStamped):
-        if not self.locked:
+        if self.locked:
+            return
+
+        now = self.get_clock().now()
+        if not self.verifying_pose_feedback:
             if self.last_published_index is not None:
                 self.active_index = self.last_published_index
-            self.locked = True
+            self.verifying_pose_feedback = True
+            self.pose_feedback_start_time = now
+            self.pose_feedback_count = 0
             self.get_logger().info(
-                f"Locking CAD pose input to {self.camera_names[self.active_index]} camera"
+                "CAD pose feedback detected; holding "
+                f"{self.camera_names[self.active_index]} camera for "
+                f"{self.pose_feedback_verify_duration_sec:.1f}s verification"
+            )
+        self.last_pose_feedback_time = now
+        self.pose_feedback_count += 1
+
+    def update_pose_feedback_verification(self):
+        if not self.verifying_pose_feedback:
+            return
+
+        now = self.get_clock().now()
+        stale_timeout = Duration(seconds=self.pose_feedback_stale_timeout_sec)
+        if now - self.last_pose_feedback_time > stale_timeout:
+            self.verifying_pose_feedback = False
+            self.pose_feedback_start_time = None
+            self.last_pose_feedback_time = None
+            self.pose_feedback_count = 0
+            self.get_logger().info(
+                "CAD pose feedback stopped before verification finished; "
+                "resuming camera cycling"
+            )
+            return
+
+        verify_duration = Duration(seconds=self.pose_feedback_verify_duration_sec)
+        if now - self.pose_feedback_start_time >= verify_duration:
+            self.locked = True
+            self.verifying_pose_feedback = False
+            self.get_logger().info(
+                f"Locking CAD pose input to {self.camera_names[self.active_index]} "
+                f"camera after {self.pose_feedback_count} pose messages"
             )
 
     def publish_next(self):
+        self.update_pose_feedback_verification()
+
         for _ in range(len(self.camera_names)):
             image = self.latest_images[self.active_index]
             camera_info = self.latest_camera_infos[self.active_index]
@@ -146,11 +195,11 @@ class CadPoseCameraMuxNode(Node):
                 self.selected_camera_pub.publish(selected_camera)
                 self.last_published_index = self.active_index
 
-                if not self.locked:
+                if not self.locked and not self.verifying_pose_feedback:
                     self.active_index = (self.active_index + 1) % len(self.camera_names)
                 return
 
-            if self.locked:
+            if self.locked or self.verifying_pose_feedback:
                 return
             self.active_index = (self.active_index + 1) % len(self.camera_names)
 
