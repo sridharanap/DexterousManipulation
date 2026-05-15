@@ -11,6 +11,7 @@ from ruckig import InputParameter, OutputParameter, Result, Ruckig, Synchronizat
 from transforms3d.quaternions import (
     qconjugate, 
     qmult,
+    quat2mat,
     quat2axangle,
     axangle2quat,
 )
@@ -89,6 +90,10 @@ class controller(Policy):
     _DOFS = 6
     _BASE_FRAME = "base_link"
     _EPS = 1e-12
+    _SFP_TCP_TO_PLUG_TRANSLATION = (0.0, -0.021, 0.054)
+    _SFP_TCP_TO_PLUG_QUAT_XYZW = (0.178, 0.005, -0.027, 0.984)
+    _SC_TCP_TO_PLUG_TRANSLATION = (0.0, -0.013, 0.017)
+    _SC_TCP_TO_PLUG_QUAT_XYZW = (0.159, -0.166, 0.695, 0.682)
 
     def __init__(self, parent_node):
         self._task = None
@@ -567,12 +572,83 @@ class controller(Policy):
             return observation
         return self._wait_for_observation(get_observation, timeout_sec=timeout_sec)
 
-    def _lookup_gt_transforms(self, task: Task) -> tuple[Transform, Transform]:
+    def _hardcoded_tcp_to_plug_transform(self, task: Task) -> Transform:
+        plug_name = str(task.plug_name).lower()
+        port_type = str(getattr(task, "port_type", "")).lower()
+
+        if plug_name.startswith("sc") or port_type.startswith("sc"):
+            translation = self._SC_TCP_TO_PLUG_TRANSLATION
+            quat_xyzw = self._SC_TCP_TO_PLUG_QUAT_XYZW
+        elif plug_name.startswith("sfp") or port_type.startswith("sfp"):
+            translation = self._SFP_TCP_TO_PLUG_TRANSLATION
+            quat_xyzw = self._SFP_TCP_TO_PLUG_QUAT_XYZW
+        else:
+            raise ValueError(
+                "Unsupported plug type for hard-coded tcp->plug transform: "
+                f"plug_name='{task.plug_name}', port_type='{getattr(task, 'port_type', '')}'"
+            )
+
+        return Transform(
+            translation=Vector3(
+                x=float(translation[0]),
+                y=float(translation[1]),
+                z=float(translation[2]),
+            ),
+            rotation=Quaternion(
+                x=float(quat_xyzw[0]),
+                y=float(quat_xyzw[1]),
+                z=float(quat_xyzw[2]),
+                w=float(quat_xyzw[3]),
+            ),
+        )
+
+    def _compose_base_tcp_and_tcp_plug(
+        self, tcp_pose: Pose, tcp_to_plug: Transform
+    ) -> Transform:
+        q_base_tcp = self._quat_from_pose(tcp_pose)
+        q_tcp_plug = self._quat_from_transform(tcp_to_plug)
+        rotation_base_tcp = quat2mat(q_base_tcp)
+        translation_tcp_plug = np.array(
+            [
+                tcp_to_plug.translation.x,
+                tcp_to_plug.translation.y,
+                tcp_to_plug.translation.z,
+            ],
+            dtype=float,
+        )
+        translation_base_tcp = np.array(
+            [
+                tcp_pose.position.x,
+                tcp_pose.position.y,
+                tcp_pose.position.z,
+            ],
+            dtype=float,
+        )
+        translation_base_plug = (
+            rotation_base_tcp @ translation_tcp_plug
+        ) + translation_base_tcp
+        q_base_plug = self._quat_multiply(q_base_tcp, q_tcp_plug)
+
+        return Transform(
+            translation=Vector3(
+                x=float(translation_base_plug[0]),
+                y=float(translation_base_plug[1]),
+                z=float(translation_base_plug[2]),
+            ),
+            rotation=self._quaternion_msg(q_base_plug),
+        )
+
+    def _lookup_task_transforms(
+        self, task: Task, observation
+    ) -> tuple[Transform, Transform]:
         port_frame = f"task_board/{task.target_module_name}/{task.port_name}_link"
-        plug_frame = f"{task.cable_name}/{task.plug_name}_link"
         port_tf_stamped = self._lookup_transform(self._BASE_FRAME, port_frame)
-        plug_tf_stamped = self._lookup_transform(self._BASE_FRAME, plug_frame)
-        return port_tf_stamped.transform, plug_tf_stamped.transform
+        tcp_to_plug = self._hardcoded_tcp_to_plug_transform(task)
+        plug_transform = self._compose_base_tcp_and_tcp_plug(
+            observation.controller_state.tcp_pose,
+            tcp_to_plug,
+        )
+        return port_tf_stamped.transform, plug_transform
 
     def _effective_offset_from_port_z(self, phase_name: str, task: Task) -> float:
         config = self._phase_configs[phase_name]
@@ -759,9 +835,9 @@ class controller(Policy):
             return False
 
         try:
-            port_transform, plug_transform = self._lookup_gt_transforms(task)
-        except TransformException as ex:
-            self.get_logger().warn(f"TF lookup failed before '{phase_name}': {ex}")
+            port_transform, plug_transform = self._lookup_task_transforms(task, observation)
+        except (TransformException, ValueError) as ex:
+            self.get_logger().warn(f"Task transform setup failed before '{phase_name}': {ex}")
             return False
 
         start_pose = observation.controller_state.tcp_pose
@@ -1075,10 +1151,10 @@ class controller(Policy):
 
         try:
             port_frame = f"task_board/{task.target_module_name}/{task.port_name}_link"
-            plug_frame = f"{task.cable_name}/{task.plug_name}_link"
-            for frame in [port_frame, plug_frame]:
-                if not self._wait_for_tf(self._BASE_FRAME, frame):
-                    return False
+            if not self._wait_for_tf(self._BASE_FRAME, port_frame):
+                return False
+
+            self._hardcoded_tcp_to_plug_transform(task)
 
             if self._wait_for_observation(get_observation) is None:
                 return False

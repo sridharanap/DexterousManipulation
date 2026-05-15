@@ -869,10 +869,10 @@ class merged_policy(controller):
                 return False
 
             port_frame = f"task_board/{task.target_module_name}/{task.port_name}_link"
-            plug_frame = f"{task.cable_name}/{task.plug_name}_link"
-            for frame in [port_frame, plug_frame]:
-                if not self._wait_for_tf(self._BASE_FRAME, frame):
-                    return False
+            if not self._wait_for_tf(self._BASE_FRAME, port_frame):
+                return False
+
+            self._hardcoded_tcp_to_plug_transform(task)
 
             for phase_name, feedback_text in [
                 ("staging", "phase 2: staging"),
