@@ -60,6 +60,7 @@ def main(args=None):
     parser.add_argument("--output-image-topic", default="/cad_pose/overlay_image")
     parser.add_argument("--output-pose-topic", default="/cad_pose/pose")
     parser.add_argument("--debug-mask-topic", default="/cad_pose/magenta_mask")
+    parser.add_argument("--reset-service", default="/cad_pose/reset")
     parser.add_argument("--magenta-material", default="MAGENTA4")
     parser.add_argument("--magenta-hsv-lower", type=parse_hsv_triplet, default=[120, 60, 60])
     parser.add_argument("--magenta-hsv-upper", type=parse_hsv_triplet, default=[170, 255, 255])

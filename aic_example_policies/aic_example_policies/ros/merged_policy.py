@@ -10,6 +10,7 @@ from geometry_msgs.msg import Pose, PoseStamped, Twist, Vector3, Wrench
 from rclpy.duration import Duration
 from sensor_msgs.msg import Image
 from std_msgs.msg import Header
+from std_srvs.srv import Trigger
 from tf2_ros import TransformException
 from transforms3d.quaternions import mat2quat, quat2mat
 
@@ -43,6 +44,11 @@ class merged_policy(controller):
         self._cad_pose_freshness_sec = float(
             parent_node.declare_parameter(
                 "merged_policy_cad_pose_freshness_sec", 1.0
+            ).value
+        )
+        self._cad_pose_verify_duration_sec = float(
+            parent_node.declare_parameter(
+                "merged_policy_cad_pose_verify_duration_sec", 2.0
             ).value
         )
         self._cad_pose_required_matches = int(
@@ -175,6 +181,21 @@ class merged_policy(controller):
                 "merged_policy_identify_port_capture_duration_sec", 0.0
             ).value
         )
+        self._cad_pose_reset_service = str(
+            parent_node.declare_parameter(
+                "merged_policy_cad_pose_reset_service", "/cad_pose/reset"
+            ).value
+        )
+        self._cad_pose_mux_reset_service = str(
+            parent_node.declare_parameter(
+                "merged_policy_cad_pose_mux_reset_service", "/cad_pose_mux/reset"
+            ).value
+        )
+        self._cad_pose_reset_timeout_sec = float(
+            parent_node.declare_parameter(
+                "merged_policy_cad_pose_reset_timeout_sec", 0.5
+            ).value
+        )
 
         self._cad_pose_msg: PoseStamped | None = None
         self._cad_pose_receive_time = None
@@ -182,6 +203,14 @@ class merged_policy(controller):
         self._identify_port_client = self._parent_node.create_client(
             IdentifyPort,
             self._identify_port_service,
+        )
+        self._cad_pose_reset_client = self._parent_node.create_client(
+            Trigger,
+            self._cad_pose_reset_service,
+        )
+        self._cad_pose_mux_reset_client = self._parent_node.create_client(
+            Trigger,
+            self._cad_pose_mux_reset_service,
         )
 
         self._parent_node.create_subscription(
@@ -195,6 +224,48 @@ class merged_policy(controller):
         self._cad_pose_msg = msg
         self._cad_pose_receive_time = self.time_now()
         self._cad_pose_sequence += 1
+
+    def _clear_cached_cad_pose(self) -> None:
+        self._cad_pose_msg = None
+        self._cad_pose_receive_time = None
+        self._cad_pose_sequence = 0
+
+    def _call_reset_service(self, client, service_name: str) -> bool:
+        if not client.wait_for_service(timeout_sec=self._cad_pose_reset_timeout_sec):
+            self.get_logger().warning(
+                f"Reset service '{service_name}' not available; continuing"
+            )
+            return False
+
+        try:
+            response = client.call(Trigger.Request())
+        except Exception as exc:
+            self.get_logger().warning(f"Reset service '{service_name}' failed: {exc}")
+            return False
+
+        if response is None or not response.success:
+            message = "unknown failure" if response is None else response.message
+            self.get_logger().warning(
+                f"Reset service '{service_name}' returned failure: {message}"
+            )
+            return False
+
+        self.get_logger().info(
+            f"Reset service '{service_name}' succeeded: {response.message}"
+        )
+        return True
+
+    def _reset_cad_pose_pipeline(self) -> None:
+        self._clear_cached_cad_pose()
+        self._call_reset_service(
+            self._cad_pose_reset_client,
+            self._cad_pose_reset_service,
+        )
+        self._call_reset_service(
+            self._cad_pose_mux_reset_client,
+            self._cad_pose_mux_reset_service,
+        )
+        self._clear_cached_cad_pose()
 
     def _image_msg_to_gray(self, msg: Image) -> np.ndarray:
         channels_by_encoding = {
@@ -548,6 +619,7 @@ class merged_policy(controller):
             seconds=self._clearance_search_timeout_sec
         )
         sleep_period = 1.0 / max(self._search_publish_rate_hz, 1.0)
+        cad_match_verify_start_time = None
 
         self.get_logger().info(
             f"Starting CAD-guided clearance search with parallel ascent to "
@@ -562,13 +634,29 @@ class merged_policy(controller):
                 return False
 
             if self._has_recent_cad_match(start_sequence):
+                if cad_match_verify_start_time is None:
+                    cad_match_verify_start_time = self.time_now()
+                    self.get_logger().info(
+                        "CAD match feedback detected; verifying stable feedback for "
+                        f"{self._cad_pose_verify_duration_sec:.2f}s"
+                    )
+                elif (
+                    self.time_now() - cad_match_verify_start_time
+                    >= Duration(seconds=self._cad_pose_verify_duration_sec)
+                ):
+                    self.get_logger().info(
+                        "CAD match feedback verified; stopping clearance search and "
+                        "waiting for near-zero TCP velocity before GT staging"
+                    )
+                    return self._wait_for_search_stop(
+                        get_observation=get_observation,
+                        move_robot=move_robot,
+                    )
+            elif cad_match_verify_start_time is not None:
+                cad_match_verify_start_time = None
                 self.get_logger().info(
-                    "CAD match acquired; stopping clearance search and waiting for near-zero TCP "
-                    "velocity before GT staging"
-                )
-                return self._wait_for_search_stop(
-                    get_observation=get_observation,
-                    move_robot=move_robot,
+                    "CAD match feedback became stale before verification finished; "
+                    "continuing clearance search"
                 )
 
             try:
@@ -617,6 +705,7 @@ class merged_policy(controller):
             if self._wait_for_observation(get_observation) is None:
                 return False
 
+            self._reset_cad_pose_pipeline()
             send_feedback("phase 1: clearance / cad search")
             if not self._execute_clearance_search_phase(
                 get_observation=get_observation,

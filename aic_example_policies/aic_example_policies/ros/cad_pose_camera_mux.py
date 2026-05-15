@@ -23,6 +23,7 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from sensor_msgs.msg import CameraInfo, Image
 from std_msgs.msg import String
+from std_srvs.srv import Trigger
 
 
 class CadPoseCameraMuxNode(Node):
@@ -64,6 +65,9 @@ class CadPoseCameraMuxNode(Node):
         self.selected_camera_topic = self.declare_parameter(
             "selected_camera_topic", "/cad_pose_mux/selected_camera"
         ).value
+        self.reset_service_name = self.declare_parameter(
+            "reset_service", "/cad_pose_mux/reset"
+        ).value
         self.switch_rate_hz = float(
             self.declare_parameter("switch_rate_hz", 60.0).value
         )
@@ -104,6 +108,11 @@ class CadPoseCameraMuxNode(Node):
         self.selected_camera_pub = self.create_publisher(
             String, self.selected_camera_topic, 10
         )
+        self.reset_service = self.create_service(
+            Trigger,
+            self.reset_service_name,
+            self.reset_callback,
+        )
 
         for index, (image_topic, camera_info_topic) in enumerate(
             zip(self.image_topics, self.camera_info_topics)
@@ -134,6 +143,19 @@ class CadPoseCameraMuxNode(Node):
 
     def camera_info_callback(self, index: int, msg: CameraInfo):
         self.latest_camera_infos[index] = msg
+
+    def reset_callback(self, _request, response):
+        self.active_index = 0
+        self.locked = False
+        self.verifying_pose_feedback = False
+        self.pose_feedback_start_time = None
+        self.last_pose_feedback_time = None
+        self.pose_feedback_count = 0
+        self.last_published_index = None
+        response.success = True
+        response.message = "CAD pose camera mux state reset"
+        self.get_logger().info(response.message)
+        return response
 
     def pose_callback(self, _msg: PoseStamped):
         if self.locked:

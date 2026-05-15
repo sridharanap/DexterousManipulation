@@ -9,6 +9,7 @@ import rclpy
 from geometry_msgs.msg import PoseStamped
 from rclpy.node import Node
 from sensor_msgs.msg import CameraInfo, Image
+from std_srvs.srv import Trigger
 
 from match_cad_image_pose import magenta_mask_for_image, set_magenta_hsv_bounds
 from match_cad_video_pose import (
@@ -143,6 +144,11 @@ class CadPoseNode(Node):
         self.pose_pub = self.create_publisher(PoseStamped, args.output_pose_topic, 10)
         self.image_pub = self.create_publisher(Image, args.output_image_topic, 10)
         self.mask_pub = self.create_publisher(Image, args.debug_mask_topic, 10)
+        self.reset_service = self.create_service(
+            Trigger,
+            args.reset_service,
+            self.reset_callback,
+        )
         self.create_subscription(CameraInfo, args.camera_info_topic, self.camera_info_callback, 10)
         self.create_subscription(Image, args.image_topic, self.image_callback, 10)
 
@@ -150,6 +156,14 @@ class CadPoseNode(Node):
             f"Subscribing to {args.image_topic} and {args.camera_info_topic}; "
             f"publishing {args.output_image_topic}, {args.output_pose_topic}, and {args.debug_mask_topic}"
         )
+
+    def reset_callback(self, _request, response):
+        self.last_camera_matrix = None
+        self.last_good_pose = None
+        response.success = True
+        response.message = "CAD pose matcher state reset"
+        self.get_logger().info(response.message)
+        return response
 
     def camera_info_callback(self, msg: CameraInfo):
         self.last_camera_matrix = np.asarray(msg.k, dtype=np.float64).reshape(3, 3)
@@ -244,6 +258,7 @@ def main():
     parser.add_argument("--output-image-topic", default="/cad_pose/overlay_image")
     parser.add_argument("--output-pose-topic", default="/cad_pose/pose")
     parser.add_argument("--debug-mask-topic", default="/cad_pose/magenta_mask")
+    parser.add_argument("--reset-service", default="/cad_pose/reset")
     parser.add_argument("--magenta-material", default="MAGENTA4")
     parser.add_argument("--magenta-hsv-lower", type=parse_hsv_triplet, default=[120, 60, 60])
     parser.add_argument("--magenta-hsv-upper", type=parse_hsv_triplet, default=[170, 255, 255])
