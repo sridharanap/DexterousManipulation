@@ -7,6 +7,10 @@ Use a separate terminal for each command below. Start the evaluation container f
 ```bash
 # Terminal 1: enter evaluation container
 distrobox enter --root aic_eval
+```
+
+
+```bash
 
 # then start the environment with required flags
 /entrypoint.sh ground_truth:=false start_aic_engine:=false spawn_task_board:=true \
