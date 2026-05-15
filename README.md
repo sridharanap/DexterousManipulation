@@ -1,48 +1,45 @@
 # AI for Industry Challenge Toolkit
 
-## Launching order
+## Launching order (cad_match_mux)
 
-Use a separate terminal for each long-running process below.
-
-### Terminal 1: Start evaluation container
+Use a separate terminal for each command below. Start the evaluation container first, then run the nodes in separate terminals in the order shown.
 
 ```bash
+# Terminal 1: enter evaluation container
 distrobox enter --root aic_eval
-```
-```bash
-/entrypoint.sh ground_truth:=false start_aic_engine:=false spawn_task_board:=true nic_card_mount_0_present:=true nic_card_mount_1_present:=true nic_card_mount_2_present:=true nic_card_mount_3_present:=true nic_card_mount_4_present:=true sc_port_0_present:=true sc_port_1_present:=true
-```
 
-### Terminal 2: Run CAD match pose node
-
-Uses CAD model matching on the center camera stream and publishes the estimated pose.
-
-```bash
-pixi run ros2 run aic_example_policies ros_cad_match_pose_node -- \
-   --obj visp/obj/task.obj \
-   --image-topic /center_camera/image \
-   --camera-info-topic /center_camera/camera_info
+# then start the environment with required flags
+/entrypoint.sh ground_truth:=false start_aic_engine:=false spawn_task_board:=true \
+   nic_card_mount_0_present:=true nic_card_mount_1_present:=true \
+   nic_card_mount_2_present:=true nic_card_mount_3_present:=true \
+   nic_card_mount_4_present:=true sc_port_0_present:=true sc_port_1_present:=true
 ```
 
-### Terminal 3: Run center camera black/white node
-
-Applies a black/white preprocessing filter to improve visual contrast before downstream search.
-
 ```bash
+# Terminal 2: node for image filtering
 pixi run ros2 run aic_example_policies center_camera_black_white_node
 ```
 
-### Terminal 4: Dark search node - heading and auto-position based on pixel values
-
-Takes the black/white image from Terminal 3, analyzes pixel values to detect dark target regions, and automatically computes the heading and position needed for robot movement.
-
 ```bash
-pixi run ros2 run aic_example_policies center_camera_dark_search
+# Terminal 3: node for switching camera (mux)
+pixi run ros2 run aic_example_policies cad_pose_camera_mux
 ```
 
-### Terminal 5: Run teleoperation, if need for debuging
+```bash
+# Terminal 4: visp which matches the CAD file and finds the pose
+pixi run ros2 run aic_example_policies ros_cad_match_pose_node -- \
+   --obj visp/obj/task.obj \
+   --image-topic /cad_pose_mux/image \
+   --camera-info-topic /cad_pose_mux/camera_info
+```
 
 ```bash
+# Terminal 5: search the task board based on the filtered image
+pixi run ros2 run aic_example_policies center_camera_dark_search_update
+```
+
+```bash
+# Terminal 6: control the robot by keyboard (optional, for debugging)
 pixi run ros2 run aic_teleoperation cartesian_keyboard_teleop
 ```
 
