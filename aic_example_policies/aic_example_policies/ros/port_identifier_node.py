@@ -545,6 +545,19 @@ class PortIdentifierNode(Node):
         pose.orientation = orientation
         return pose
 
+    def _rotate_quaternion_x_180(self, quat: Quaternion) -> Quaternion:
+        flip_x_180 = (0.0, 1.0, 0.0, 0.0)
+        q = self._quat_normalize(
+            (quat.w, quat.x, quat.y, quat.z)
+        )
+        rotated = qmult(q, flip_x_180)
+        return Quaternion(
+            w=float(rotated[0]),
+            x=float(rotated[1]),
+            y=float(rotated[2]),
+            z=float(rotated[3]),
+        )
+
     def _publish_snapshots(
         self,
         nic_candidates: list[PortDetectionCandidate],
@@ -635,11 +648,49 @@ class PortIdentifierNode(Node):
         nic_map = self._match_nic_candidates(nic_candidates, cad_pose_x)
         sc_map = self._match_sc_candidates(sc_candidates, cad_pose_x)
 
+        # Orientation selection: prefer TF entrance frame orientation when available,
+        # otherwise fall back to the CAD pose orientation (available on cad_pose/pose).
         orientation = cad_pose_base.pose.orientation
+        orientation_source = "CAD"
         port_name = str(getattr(task, "port_name", ""))
         target_module = str(getattr(task, "target_module_name", ""))
+        try:
+            if port_name.startswith("sc_port"):
+                sc_index = self._parse_index(port_name, "sc_port_")
+                if sc_index is not None:
+                    frame_name = f"task_board/sc_port_{sc_index}/sc_port_base_link_entrance"
+                    try:
+                        tf_pose = self._lookup_transform(self._base_frame, frame_name)
+                        orientation = tf_pose.transform.rotation
+                        orientation_source = "TF"
+                    except Exception:
+                        # TF not available for entrance frame; keep CAD orientation
+                        pass
+            else:
+                card_index = self._parse_index(target_module, "nic_card_")
+                if card_index is None:
+                    card_index = self._parse_index(target_module, "nic_card_mount_")
+                sfp_index = self._parse_index(port_name, "sfp_port_")
+                if card_index is not None and sfp_index is not None:
+                    frame_name = f"task_board/nic_card_mount_{card_index}/sfp_port_{sfp_index}_link_entrance"
+                    try:
+                        tf_pose = self._lookup_transform(self._base_frame, frame_name)
+                        orientation = tf_pose.transform.rotation
+                        orientation_source = "TF"
+                    except Exception:
+                        # TF not available for entrance frame; keep CAD orientation
+                        pass
+        except Exception:
+            # If anything unexpected happens, keep CAD orientation.
+            orientation = cad_pose_base.pose.orientation
+            orientation_source = "CAD"
+
+        orientation = self._rotate_quaternion_x_180(orientation)
+        orientation_source = f"{orientation_source}+X180"
+
         self.get_logger().info(f"[RESOLVE] Task: port_name='{port_name}', target_module='{target_module}'")
         self.get_logger().info(f"[RESOLVE] Matches: NIC={list(nic_map.keys())}, SC={list(sc_map.keys())}")
+        self.get_logger().info(f"[RESOLVE] Using orientation source: {orientation_source}")
 
         if port_name.startswith("sc_port"):
             sc_index = self._parse_index(port_name, "sc_port_")

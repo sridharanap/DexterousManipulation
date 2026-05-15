@@ -666,13 +666,29 @@ class controller(Policy):
         self, task: Task, observation
     ) -> tuple[Transform, Transform]:
         port_frame = f"task_board/{task.target_module_name}/{task.port_name}_link"
-        port_tf_stamped = self._lookup_transform(self._BASE_FRAME, port_frame)
+        
+        # Try to lookup port frame from TF; fall back to port_pose_override if unavailable
+        try:
+            port_tf_stamped = self._lookup_transform(self._BASE_FRAME, port_frame)
+            port_transform = self._apply_port_pose_override(port_tf_stamped.transform)
+        except TransformException:
+            # TF not available, try to use full port_pose_override
+            if self._port_pose_override is not None and self._port_pose_override_frame == self._BASE_FRAME:
+                self.get_logger().info(
+                    f"Port frame '{port_frame}' not available in TF; using full port_pose_override"
+                )
+                port_transform = self._pose_to_transform(self._port_pose_override)
+            else:
+                self.get_logger().error(
+                    f"Port frame '{port_frame}' not available in TF and no valid port_pose_override set"
+                )
+                raise
+        
         tcp_to_plug = self._hardcoded_tcp_to_plug_transform(task)
         plug_transform = self._compose_base_tcp_and_tcp_plug(
             observation.controller_state.tcp_pose,
             tcp_to_plug,
         )
-        port_transform = self._apply_port_pose_override(port_tf_stamped.transform)
         return port_transform, plug_transform
 
     def _effective_offset_from_port_z(self, phase_name: str, task: Task) -> float:
@@ -1220,6 +1236,17 @@ class controller(Policy):
                 transform.rotation.y,
                 transform.rotation.z,
             )
+        )
+
+    def _pose_to_transform(self, pose: Pose) -> Transform:
+        """Convert a Pose message to a Transform message."""
+        return Transform(
+            translation=Vector3(
+                x=float(pose.position.x),
+                y=float(pose.position.y),
+                z=float(pose.position.z),
+            ),
+            rotation=pose.orientation,
         )
 
     def _quaternion_msg(self, quat: QuaternionTuple) -> Quaternion:

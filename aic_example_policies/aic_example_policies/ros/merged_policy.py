@@ -727,10 +727,12 @@ class merged_policy(controller):
                     "IdentifyPort not available; using GT port frames"
                 )
 
-            port_frame = f"task_board/{task.target_module_name}/{task.port_name}_link"
-            if not self._wait_for_tf(self._BASE_FRAME, port_frame):
-                return False
-
+            # Note: We do NOT check for port_frame TF here because:
+            # 1. During evaluation, entry-point TF frames may not be published.
+            # 2. We now use identified_port_pose (from the service) or controller's
+            #    internal port_pose_override during staging/insertion phases.
+            # 3. The controller will gracefully handle TF lookup failure by using
+            #    the port_pose_override if set (see controller._lookup_task_transforms).
             self._hardcoded_tcp_to_plug_transform(task)
 
             for phase_name, feedback_text in [
