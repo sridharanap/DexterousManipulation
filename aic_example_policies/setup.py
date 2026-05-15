@@ -35,6 +35,7 @@ setup(
             "center_camera_dark_search_update = aic_example_policies.ros.center_camera_dark_search_update:main",
             "center_camera_quadrant_direction = aic_example_policies.ros.center_camera_quadrant_direction:main",
             "port_identifier_node = aic_example_policies.ros.port_identifier_node:main",
+            "ros_cad_match_gripper_node = aic_example_policies.ros.ros_cad_match_gripper_node:main",
             "ros_cad_match_pose_node = aic_example_policies.ros.ros_cad_match_pose_node:main",
         ],
     },
