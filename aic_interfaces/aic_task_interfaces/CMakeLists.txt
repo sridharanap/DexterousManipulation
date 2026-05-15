@@ -18,11 +18,16 @@ endif()
 
 find_package(ament_cmake REQUIRED)
 find_package(builtin_interfaces REQUIRED)
+find_package(geometry_msgs REQUIRED)
 find_package(rosidl_default_generators REQUIRED)
 
 
 set(msg_files
   "msg/Task.msg"
+)
+
+set(srv_files
+  "srv/IdentifyPort.srv"
 )
 
 set(action_files
@@ -31,9 +36,11 @@ set(action_files
 
 rosidl_generate_interfaces(${PROJECT_NAME}
   ${msg_files}
+  ${srv_files}
   ${action_files}
   DEPENDENCIES
     builtin_interfaces
+    geometry_msgs
   ADD_LINTER_TESTS
 )
 

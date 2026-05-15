@@ -10376,6 +10376,7 @@ packages:
     target_platform: osx-arm64
   depends:
   - ros-kilted-rosidl-default-runtime
+  - ros-kilted-geometry-msgs
   - ros2-distro-mutex
   - ros2-distro-mutex >=0.14.0,<0.15.0a0
   - libcxx >=22
@@ -10391,6 +10392,7 @@ packages:
     target_platform: linux-64
   depends:
   - ros-kilted-rosidl-default-runtime
+  - ros-kilted-geometry-msgs
   - ros2-distro-mutex
   - ros2-distro-mutex >=0.14.0,<0.15.0a0
   - libgcc >=15

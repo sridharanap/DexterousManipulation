@@ -5,6 +5,7 @@ import math
 
 import numpy as np
 from aic_control_interfaces.msg import MotionUpdate, TrajectoryGenerationMode
+from aic_task_interfaces.srv import IdentifyPort
 from geometry_msgs.msg import Pose, PoseStamped, Twist, Vector3, Wrench
 from rclpy.duration import Duration
 from sensor_msgs.msg import Image
@@ -13,41 +14,6 @@ from tf2_ros import TransformException
 from transforms3d.quaternions import mat2quat, quat2mat
 
 from .controller import controller
-
-DETECTION_MSG = None
-try:
-    from yolo_msgs.msg import DetectionArray  # type: ignore
-
-    DETECTION_MSG = DetectionArray
-except Exception:
-    try:
-        from vision_msgs.msg import Detection2DArray as DetectionArray  # type: ignore
-
-        DETECTION_MSG = DetectionArray
-    except Exception:
-        DETECTION_MSG = None
-
-
-@dataclass
-class DetectionCenter:
-    u: float
-    v: float
-    class_name: str
-    score: float
-    width: float
-    height: float
-
-
-@dataclass
-class PortDetectionCandidate:
-    class_name: str
-    score: float
-    width: float
-    height: float
-    u: float
-    v: float
-    point_camera: tuple[float, float, float]
-    point_base: tuple[float, float, float]
 
 
 class merged_policy(controller):
@@ -169,51 +135,6 @@ class merged_policy(controller):
                 "merged_policy_search_orientation_tolerance_rad", 0.08
             ).value
         )
-        self._detections_topic = str(
-            parent_node.declare_parameter(
-                "merged_policy_detections_topic", "/yolo/detections"
-            ).value
-        )
-        self._detection_min_score = float(
-            parent_node.declare_parameter(
-                "merged_policy_detection_min_score", 0.10
-            ).value
-        )
-        self._detection_freshness_sec = float(
-            parent_node.declare_parameter(
-                "merged_policy_detection_freshness_sec", 1.0
-            ).value
-        )
-        self._nic_detection_class_name = str(
-            parent_node.declare_parameter(
-                "merged_policy_nic_detection_class_name", "nic_port"
-            ).value
-        )
-        self._sc_detection_class_name = str(
-            parent_node.declare_parameter(
-                "merged_policy_sc_detection_class_name", "sc_port"
-            ).value
-        )
-        self._search_camera_frame = str(
-            parent_node.declare_parameter(
-                "merged_policy_search_camera_frame", "center_camera/optical"
-            ).value
-        )
-        self._nic_port_height_base = float(
-            parent_node.declare_parameter(
-                "merged_policy_nic_port_height_base", 0.017
-            ).value
-        )
-        self._sc_port_height_base = float(
-            parent_node.declare_parameter(
-                "merged_policy_sc_port_height_base", 0.0165
-            ).value
-        )
-        self._require_target_detection_before_staging = bool(
-            parent_node.declare_parameter(
-                "merged_policy_require_target_detection_before_staging", False
-            ).value
-        )
         self._search_stiffness = self._declare_six_vector(
             parent_node,
             "merged_policy_search_stiffness",
@@ -239,15 +160,29 @@ class merged_policy(controller):
                 "merged_policy_post_cad_stop_hold_sec", 0.10
             ).value
         )
+        self._identify_port_service = str(
+            parent_node.declare_parameter(
+                "merged_policy_identify_port_service", "/identify_port"
+            ).value
+        )
+        self._identify_port_timeout_sec = float(
+            parent_node.declare_parameter(
+                "merged_policy_identify_port_timeout_sec", 1.5
+            ).value
+        )
+        self._identify_port_capture_duration_sec = float(
+            parent_node.declare_parameter(
+                "merged_policy_identify_port_capture_duration_sec", 0.0
+            ).value
+        )
 
         self._cad_pose_msg: PoseStamped | None = None
         self._cad_pose_receive_time = None
         self._cad_pose_sequence = 0
-        self._latest_detections: list[DetectionCenter] = []
-        self._latest_detection_receive_time = None
-        self._latest_target_candidates: list[PortDetectionCandidate] = []
-        self._last_candidate_update_time = None
-        self._active_detection_class_name: str | None = None
+        self._identify_port_client = self._parent_node.create_client(
+            IdentifyPort,
+            self._identify_port_service,
+        )
 
         self._parent_node.create_subscription(
             PoseStamped,
@@ -255,27 +190,11 @@ class merged_policy(controller):
             self._cad_pose_callback,
             10,
         )
-        if DETECTION_MSG is None:
-            self.get_logger().warn(
-                "Could not import detection message type for YOLO detections. "
-                "Target port detections will be disabled."
-            )
-        else:
-            self._parent_node.create_subscription(
-                DETECTION_MSG,
-                self._detections_topic,
-                self._detections_callback,
-                10,
-            )
 
     def _cad_pose_callback(self, msg: PoseStamped) -> None:
         self._cad_pose_msg = msg
         self._cad_pose_receive_time = self.time_now()
         self._cad_pose_sequence += 1
-
-    def _detections_callback(self, msg) -> None:
-        self._latest_detections = self._extract_detection_centers(msg)
-        self._latest_detection_receive_time = self.time_now()
 
     def _image_msg_to_gray(self, msg: Image) -> np.ndarray:
         channels_by_encoding = {
@@ -431,167 +350,6 @@ class merged_policy(controller):
         )
         return self._scale_search_angular_velocity(angular_velocity)
 
-    def _extract_detection_centers(self, msg) -> list[DetectionCenter]:
-        detections: list[DetectionCenter] = []
-        for det in getattr(msg, "detections", []):
-            class_name = str(getattr(det, "class_name", ""))
-            score = float(getattr(det, "score", 0.0))
-
-            if (not class_name or score <= 0.0) and hasattr(det, "results"):
-                results = getattr(det, "results", [])
-                if results:
-                    hypothesis = getattr(results[0], "hypothesis", results[0])
-                    class_name = str(getattr(hypothesis, "class_id", class_name))
-                    score = float(getattr(hypothesis, "score", score))
-
-            bbox = getattr(det, "bbox", None)
-            if bbox is None:
-                continue
-
-            center = getattr(bbox, "center", None)
-            size = getattr(bbox, "size", None)
-            if center is None or size is None:
-                continue
-
-            if hasattr(center, "position"):
-                u = float(center.position.x)
-                v = float(center.position.y)
-            else:
-                u = float(getattr(center, "x", 0.0))
-                v = float(getattr(center, "y", 0.0))
-
-            width = float(getattr(size, "x", getattr(bbox, "size_x", 0.0)))
-            height = float(getattr(size, "y", getattr(bbox, "size_y", 0.0)))
-            detections.append(
-                DetectionCenter(
-                    u=u,
-                    v=v,
-                    class_name=class_name,
-                    score=score,
-                    width=width,
-                    height=height,
-                )
-            )
-        return detections
-
-    def _task_detection_spec(self, task) -> tuple[str, float]:
-        port_name = str(getattr(task, "port_name", ""))
-        port_type = str(getattr(task, "port_type", "")).lower()
-        target_module_name = str(getattr(task, "target_module_name", ""))
-
-        if port_name.startswith("sc_port") or port_type.startswith("sc"):
-            return self._sc_detection_class_name, self._sc_port_height_base
-        if target_module_name.startswith("sc_port"):
-            return self._sc_detection_class_name, self._sc_port_height_base
-        return self._nic_detection_class_name, self._nic_port_height_base
-
-    def _camera_frame_for_observation(self, observation) -> str:
-        header = getattr(observation.center_camera_info, "header", None)
-        frame_id = getattr(header, "frame_id", "")
-        return str(frame_id) if frame_id else self._search_camera_frame
-
-    def _compute_common_detection_depth(
-        self,
-        camera_frame: str,
-        port_height_base: float,
-    ) -> tuple[np.ndarray, np.ndarray, float]:
-        camera_in_base = self._lookup_transform(self._BASE_FRAME, camera_frame)
-        translation = camera_in_base.transform.translation
-        rotation = camera_in_base.transform.rotation
-        base_to_camera_translation = np.array(
-            [translation.x, translation.y, translation.z],
-            dtype=float,
-        )
-        base_to_camera_rotation = quat2mat(
-            self._quat_normalize(
-                (rotation.w, rotation.x, rotation.y, rotation.z)
-            )
-        )
-        common_depth = float(base_to_camera_translation[2] - port_height_base)
-        if common_depth <= 0.0:
-            raise ValueError(
-                f"Computed non-positive common depth {common_depth:.6f} for "
-                f"camera frame {camera_frame} and port height {port_height_base:.6f}"
-            )
-        return base_to_camera_translation, base_to_camera_rotation, common_depth
-
-    def _update_target_detection_candidates(self, observation, task) -> None:
-        if self._latest_detection_receive_time is None:
-            return
-
-        expected_class_name, port_height_base = self._task_detection_spec(task)
-        self._active_detection_class_name = expected_class_name
-        detection_age = self.time_now() - self._latest_detection_receive_time
-        if detection_age > Duration(seconds=self._detection_freshness_sec):
-            self._latest_target_candidates = []
-            return
-
-        detections = [
-            det
-            for det in self._latest_detections
-            if det.class_name == expected_class_name
-            and det.score >= self._detection_min_score
-        ]
-        if not detections:
-            self._latest_target_candidates = []
-            return
-
-        cam = observation.center_camera_info
-        fx = float(cam.k[0])
-        fy = float(cam.k[4])
-        cx = float(cam.k[2])
-        cy = float(cam.k[5])
-        if min(abs(fx), abs(fy)) <= self._EPS:
-            self.get_logger().warn(
-                "Center camera intrinsics are invalid for port detection backprojection",
-                throttle_duration_sec=1.0,
-            )
-            return
-
-        camera_frame = self._camera_frame_for_observation(observation)
-        base_to_camera_translation, base_to_camera_rotation, common_depth = (
-            self._compute_common_detection_depth(
-                camera_frame=camera_frame,
-                port_height_base=port_height_base,
-            )
-        )
-
-        candidates: list[PortDetectionCandidate] = []
-        for det in sorted(detections, key=lambda item: item.score, reverse=True):
-            x = (det.u - cx) * common_depth / fx
-            y = (det.v - cy) * common_depth / fy
-            point_camera = np.array([x, y, common_depth], dtype=float)
-            point_base = (base_to_camera_rotation @ point_camera) + base_to_camera_translation
-            candidates.append(
-                PortDetectionCandidate(
-                    class_name=det.class_name,
-                    score=det.score,
-                    width=det.width,
-                    height=det.height,
-                    u=det.u,
-                    v=det.v,
-                    point_camera=(
-                        float(point_camera[0]),
-                        float(point_camera[1]),
-                        float(point_camera[2]),
-                    ),
-                    point_base=(
-                        float(point_base[0]),
-                        float(point_base[1]),
-                        float(point_base[2]),
-                    ),
-                )
-            )
-
-        self._latest_target_candidates = candidates
-        self._last_candidate_update_time = self.time_now()
-
-    def _has_recent_target_candidates(self) -> bool:
-        if not self._latest_target_candidates or self._last_candidate_update_time is None:
-            return False
-        age = self.time_now() - self._last_candidate_update_time
-        return age <= Duration(seconds=self._detection_freshness_sec)
-
     def _build_search_linear_velocity_base(self, observation) -> np.ndarray:
         tcp_linear_velocity = np.zeros(3, dtype=float)
         current_z = float(observation.controller_state.tcp_pose.position.z)
@@ -707,7 +465,7 @@ class merged_policy(controller):
 
             self.sleep_for(self._dt)
 
-        self.get_logger().warn(
+        self.get_logger().warning(
             "CAD match acquired, but TCP did not settle to near-zero velocity "
             f"within {self._post_cad_stop_timeout_sec:.2f}s"
         )
@@ -720,6 +478,35 @@ class merged_policy(controller):
             return False
         age = self.time_now() - self._cad_pose_receive_time
         return age <= Duration(seconds=self._cad_pose_freshness_sec)
+
+    def _request_identified_port_pose(self, task) -> PoseStamped | None:
+        if self._identify_port_client is None:
+            return None
+
+        if not self._identify_port_client.wait_for_service(
+            timeout_sec=self._identify_port_timeout_sec
+        ):
+            self.get_logger().warning(
+                f"IdentifyPort service '{self._identify_port_service}' not available"
+            )
+            return None
+
+        request = IdentifyPort.Request()
+        request.task = task
+        request.capture_duration_sec = float(self._identify_port_capture_duration_sec)
+
+        try:
+            response = self._identify_port_client.call(request)
+        except Exception as exc:
+            self.get_logger().warning(f"IdentifyPort service call failed: {exc}")
+            return None
+
+        if response is None or not response.success:
+            message = "unknown failure" if response is None else response.message
+            self.get_logger().warning(f"IdentifyPort failed: {message}")
+            return None
+
+        return response.port_pose
 
     def _move_to_clearance_search_height(
         self,
@@ -774,46 +561,20 @@ class merged_policy(controller):
                 self._stop_search_motion(move_robot)
                 return False
 
-            try:
-                self._update_target_detection_candidates(observation, self._task)
-            except (TransformException, ValueError) as exc:
-                self.get_logger().warn(str(exc), throttle_duration_sec=1.0)
-
             if self._has_recent_cad_match(start_sequence):
-                if (
-                    self._require_target_detection_before_staging
-                    and not self._has_recent_target_candidates()
-                ):
-                    self.get_logger().info(
-                        "CAD match acquired, but waiting for target-class detections "
-                        f"for {self._active_detection_class_name}"
-                    )
-                else:
-                    if not self._has_recent_target_candidates():
-                        self.get_logger().warn(
-                            "CAD match acquired without fresh target-class detections; "
-                            "continuing to GT staging using the existing fallback path"
-                        )
-                    else:
-                        top_candidate = self._latest_target_candidates[0]
-                        self.get_logger().info(
-                            "CAD match acquired with target detection "
-                            f"{top_candidate.class_name} score={top_candidate.score:.3f} "
-                            f"base_point={top_candidate.point_base}"
-                        )
-                    self.get_logger().info(
-                        "Stopping clearance search and waiting for near-zero TCP "
-                        "velocity before GT staging"
-                    )
-                    return self._wait_for_search_stop(
-                        get_observation=get_observation,
-                        move_robot=move_robot,
-                    )
+                self.get_logger().info(
+                    "CAD match acquired; stopping clearance search and waiting for near-zero TCP "
+                    "velocity before GT staging"
+                )
+                return self._wait_for_search_stop(
+                    get_observation=get_observation,
+                    move_robot=move_robot,
+                )
 
             try:
                 base_linear_velocity = self._build_search_linear_velocity_base(observation)
             except ValueError as exc:
-                self.get_logger().warn(str(exc), throttle_duration_sec=1.0)
+                self.get_logger().warning(str(exc), throttle_duration_sec=1.0)
                 base_linear_velocity = np.zeros(3, dtype=float)
                 current_z = float(observation.controller_state.tcp_pose.position.z)
                 z_error = self._clearance_search_height_z - current_z
@@ -824,7 +585,7 @@ class merged_policy(controller):
                     observation
                 )
             except TransformException as exc:
-                self.get_logger().warn(str(exc), throttle_duration_sec=1.0)
+                self.get_logger().warning(str(exc), throttle_duration_sec=1.0)
                 base_angular_velocity = np.zeros(3, dtype=float)
 
             self._publish_search_velocity_target(
@@ -835,7 +596,7 @@ class merged_policy(controller):
             self.sleep_for(sleep_period)
 
         self._stop_search_motion(move_robot)
-        self.get_logger().warn(
+        self.get_logger().warning(
             f"Timed out waiting for CAD match on {self._cad_pose_topic}"
         )
         return False
@@ -848,12 +609,7 @@ class merged_policy(controller):
         send_feedback,
     ) -> bool:
         self._task = task
-        self._active_detection_class_name = self._task_detection_spec(task)[0]
         self.get_logger().info(f"merged_policy.insert_cable() task: {task}")
-        self.get_logger().info(
-            f"Using target detection class '{self._active_detection_class_name}' "
-            "during clearance"
-        )
         self._start_run_artifacts(task)
         success = False
 
@@ -867,6 +623,20 @@ class merged_policy(controller):
                 move_robot=move_robot,
             ):
                 return False
+
+            identified_pose = self._request_identified_port_pose(task)
+            if identified_pose is not None:
+                self.set_port_pose_override(
+                    identified_pose.pose,
+                    identified_pose.header.frame_id,
+                )
+                self.get_logger().info(
+                    "Using identified port pose override for staging/insertion"
+                )
+            else:
+                self.get_logger().warning(
+                    "IdentifyPort not available; using GT port frames"
+                )
 
             port_frame = f"task_board/{task.target_module_name}/{task.port_name}_link"
             if not self._wait_for_tf(self._BASE_FRAME, port_frame):
@@ -891,8 +661,9 @@ class merged_policy(controller):
             success = True
             return True
         except TransformException as ex:
-            self.get_logger().warn(f"TF lookup failed in merged_policy: {ex}")
+            self.get_logger().warning(f"TF lookup failed in merged_policy: {ex}")
             return False
         finally:
+            self.set_port_pose_override(None)
             self._stop_search_motion(move_robot)
             self._finish_run_artifacts(success)

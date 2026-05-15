@@ -1,0 +1,6 @@
+aic_task_interfaces/Task task
+float64 capture_duration_sec
+---
+bool success
+string message
+geometry_msgs/PoseStamped port_pose

@@ -146,6 +146,8 @@ class controller(Policy):
         self._tracking_csv_file = None
         self._tracking_csv_writer = None
         self._sample_index = 0
+        self._port_pose_override: Pose | None = None
+        self._port_pose_override_frame = self._BASE_FRAME
 
         super().__init__(parent_node)
 
@@ -572,6 +574,28 @@ class controller(Policy):
             return observation
         return self._wait_for_observation(get_observation, timeout_sec=timeout_sec)
 
+    def set_port_pose_override(self, pose: Pose | None, frame_id: str | None = None) -> None:
+        self._port_pose_override = pose
+        self._port_pose_override_frame = frame_id or self._BASE_FRAME
+
+    def _apply_port_pose_override(self, port_transform: Transform) -> Transform:
+        if self._port_pose_override is None:
+            return port_transform
+        if self._port_pose_override_frame != self._BASE_FRAME:
+            self.get_logger().warn(
+                "Port pose override is not in base frame; ignoring override."
+            )
+            return port_transform
+
+        return Transform(
+            translation=Vector3(
+                x=float(self._port_pose_override.position.x),
+                y=float(self._port_pose_override.position.y),
+                z=float(self._port_pose_override.position.z),
+            ),
+            rotation=port_transform.rotation,
+        )
+
     def _hardcoded_tcp_to_plug_transform(self, task: Task) -> Transform:
         plug_name = str(task.plug_name).lower()
         port_type = str(getattr(task, "port_type", "")).lower()
@@ -648,7 +672,8 @@ class controller(Policy):
             observation.controller_state.tcp_pose,
             tcp_to_plug,
         )
-        return port_tf_stamped.transform, plug_transform
+        port_transform = self._apply_port_pose_override(port_tf_stamped.transform)
+        return port_transform, plug_transform
 
     def _effective_offset_from_port_z(self, phase_name: str, task: Task) -> float:
         config = self._phase_configs[phase_name]
